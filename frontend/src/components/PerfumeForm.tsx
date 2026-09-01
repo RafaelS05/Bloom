@@ -1,0 +1,223 @@
+"use client";
+
+import imageCompression from "browser-image-compression";
+import { useState } from "react";
+import type { Genero, Perfume, PerfumeDatos } from "@/lib/api";
+import { ETIQUETA_GENERO } from "@/lib/formato";
+
+interface Props {
+  inicial?: Perfume;
+  onGuardar: (datos: PerfumeDatos) => Promise<void>;
+  onCancelar: () => void;
+}
+
+function notasATexto(notas: string[]): string {
+  return notas.join(", ");
+}
+
+function textoANotas(texto: string): string[] {
+  return texto
+    .split(",")
+    .map((n) => n.trim())
+    .filter(Boolean);
+}
+
+export default function PerfumeForm({ inicial, onGuardar, onCancelar }: Props) {
+  const [nombre, setNombre] = useState(inicial?.nombre ?? "");
+  const [descripcion, setDescripcion] = useState(inicial?.descripcion ?? "");
+  const [notasSalida, setNotasSalida] = useState(
+    notasATexto(inicial?.notas_salida ?? [])
+  );
+  const [notasMedias, setNotasMedias] = useState(
+    notasATexto(inicial?.notas_medias ?? [])
+  );
+  const [notasBase, setNotasBase] = useState(
+    notasATexto(inicial?.notas_base ?? [])
+  );
+  const [genero, setGenero] = useState<Genero>(inicial?.genero ?? "unisex");
+  const [imagen, setImagen] = useState(inicial?.imagen ?? "");
+  const [disponible, setDisponible] = useState(inicial?.disponible ?? true);
+  const [procesandoImagen, setProcesandoImagen] = useState(false);
+  const [guardando, setGuardando] = useState(false);
+  const [error, setError] = useState("");
+
+  const alElegirImagen = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const archivo = e.target.files?.[0];
+    if (!archivo) return;
+    setProcesandoImagen(true);
+    setError("");
+    try {
+      const comprimida = await imageCompression(archivo, {
+        maxSizeMB: 0.15,
+        maxWidthOrHeight: 900,
+        useWebWorker: true,
+      });
+      const dataUrl = await imageCompression.getDataUrlFromFile(comprimida);
+      setImagen(dataUrl);
+    } catch {
+      setError("No pudimos procesar la imagen. Intenta con otra.");
+    } finally {
+      setProcesandoImagen(false);
+    }
+  };
+
+  const alEnviar = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!nombre.trim()) {
+      setError("El nombre es obligatorio.");
+      return;
+    }
+    setError("");
+    setGuardando(true);
+    try {
+      await onGuardar({
+        nombre: nombre.trim(),
+        descripcion: descripcion.trim(),
+        notas_salida: textoANotas(notasSalida),
+        notas_medias: textoANotas(notasMedias),
+        notas_base: textoANotas(notasBase),
+        precio: inicial?.precio ?? 0,
+        genero,
+        imagen,
+        disponible,
+      });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Error al guardar");
+      setGuardando(false);
+    }
+  };
+
+  const campo =
+    "rounded-xl border border-bloom-border bg-bloom-surface px-4 py-2.5 outline-none focus:border-bloom-pink";
+
+  return (
+    <form
+      onSubmit={alEnviar}
+      className="flex flex-col gap-4 rounded-2xl border border-bloom-border bg-bloom-card p-6"
+    >
+      <h2 className="font-display text-2xl">
+        {inicial ? "Editar perfume" : "Nuevo perfume"}
+      </h2>
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <label className="flex flex-col gap-1 text-sm">
+          Nombre *
+          <input
+            value={nombre}
+            onChange={(e) => setNombre(e.target.value)}
+            className={campo}
+          />
+        </label>
+        <label className="flex flex-col gap-1 text-sm">
+          Género
+          <select
+            value={genero}
+            onChange={(e) => setGenero(e.target.value as Genero)}
+            className={campo}
+          >
+            {Object.entries(ETIQUETA_GENERO).map(([valor, etiqueta]) => (
+              <option key={valor} value={valor} className="bg-bloom-surface">
+                {etiqueta}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+
+      <label className="flex flex-col gap-1 text-sm">
+        Descripción
+        <textarea
+          value={descripcion}
+          onChange={(e) => setDescripcion(e.target.value)}
+          rows={3}
+          className={campo}
+        />
+      </label>
+
+      <div className="grid gap-4 sm:grid-cols-3">
+        <label className="flex flex-col gap-1 text-sm">
+          Notas de salida
+          <input
+            value={notasSalida}
+            onChange={(e) => setNotasSalida(e.target.value)}
+            placeholder="bergamota, limón"
+            className={campo}
+          />
+        </label>
+        <label className="flex flex-col gap-1 text-sm">
+          Notas medias
+          <input
+            value={notasMedias}
+            onChange={(e) => setNotasMedias(e.target.value)}
+            placeholder="jazmín, rosa"
+            className={campo}
+          />
+        </label>
+        <label className="flex flex-col gap-1 text-sm">
+          Notas base
+          <input
+            value={notasBase}
+            onChange={(e) => setNotasBase(e.target.value)}
+            placeholder="vainilla, ámbar"
+            className={campo}
+          />
+        </label>
+      </div>
+      <p className="-mt-2 text-xs text-bloom-muted">
+        Separa cada nota con una coma.
+      </p>
+
+      <div className="flex flex-wrap items-center gap-4">
+        <label className="flex cursor-pointer flex-col gap-1 text-sm">
+          Imagen
+          <input
+            type="file"
+            accept="image/*"
+            onChange={alElegirImagen}
+            className="text-sm file:mr-3 file:cursor-pointer file:rounded-full file:border-0 file:bg-bloom-pink file:px-4 file:py-2 file:text-white"
+          />
+        </label>
+        {procesandoImagen && (
+          <span className="text-sm text-bloom-muted">Procesando imagen…</span>
+        )}
+        {imagen && !procesandoImagen && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={imagen}
+            alt="Vista previa"
+            className="h-20 w-20 rounded-xl border border-bloom-border object-cover"
+          />
+        )}
+      </div>
+
+      <label className="flex items-center gap-2 text-sm">
+        <input
+          type="checkbox"
+          checked={disponible}
+          onChange={(e) => setDisponible(e.target.checked)}
+          className="h-4 w-4 accent-bloom-pink"
+        />
+        Disponible en el catálogo
+      </label>
+
+      {error && <p className="text-sm text-bloom-rosa">{error}</p>}
+
+      <div className="flex gap-3">
+        <button
+          type="submit"
+          disabled={guardando || procesandoImagen}
+          className="rounded-full bg-bloom-pink px-6 py-2.5 font-medium text-white transition-colors hover:bg-bloom-rosa disabled:opacity-50"
+        >
+          {guardando ? "Guardando…" : "Guardar"}
+        </button>
+        <button
+          type="button"
+          onClick={onCancelar}
+          className="rounded-full border border-bloom-border px-6 py-2.5 text-bloom-muted hover:border-bloom-pink hover:text-bloom-text"
+        >
+          Cancelar
+        </button>
+      </div>
+    </form>
+  );
+}
