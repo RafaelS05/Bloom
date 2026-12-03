@@ -12,10 +12,12 @@ class PerfumeIn(BaseModel):
     notas_salida: list[str] = []
     notas_medias: list[str] = []
     notas_base: list[str] = []
+    # Nombre de nota -> URL de su imagen (Fragrantica). Se completa al guardar.
+    notas_imagenes: dict[str, str] = {}
     # Ya no se muestra al público ("precio a consultar"); queda por si vuelve a usarse
     precio: float = Field(default=0, ge=0)
     genero: Genero = "unisex"
-    imagen: str = ""  # data-URI base64
+    imagen: str = ""  # data-URI base64 o URL https:// (p. ej. foto importada de Fragrantica)
     disponible: bool = True
 
 

@@ -16,8 +16,16 @@ _bearer = HTTPBearer(auto_error=False)
 @router.post("/login", response_model=TokenOut)
 def login(datos: LoginIn) -> TokenOut:
     s = get_settings()
-    usuario_ok = hmac.compare_digest(datos.usuario, s.admin_user)
-    password_ok = hmac.compare_digest(datos.password, s.admin_password)
+    # El usuario es un correo: sin espacios y sin distinguir mayúsculas (el
+    # celular suele poner la primera letra en mayúscula). A la contraseña solo
+    # se le quitan espacios/saltos de línea de los extremos (típicos al pegarla
+    # en Vercel).
+    usuario_ok = hmac.compare_digest(
+        datos.usuario.strip().lower().encode(), s.admin_user.strip().lower().encode()
+    )
+    password_ok = hmac.compare_digest(
+        datos.password.strip().encode(), s.admin_password.strip().encode()
+    )
     if not (usuario_ok and password_ok):
         raise HTTPException(status_code=401, detail="Credenciales incorrectas")
     payload = {

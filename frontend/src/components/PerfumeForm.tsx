@@ -2,7 +2,16 @@
 
 import imageCompression from "browser-image-compression";
 import { useState } from "react";
-import type { Genero, Perfume, PerfumeDatos } from "@/lib/api";
+import BuscadorPerfume from "@/components/BuscadorPerfume";
+import NotaChip from "@/components/NotaChip";
+import {
+  imagenDeNota,
+  importarReferencia,
+  type Genero,
+  type Perfume,
+  type PerfumeDatos,
+  type Referencia,
+} from "@/lib/api";
 import { ETIQUETA_GENERO } from "@/lib/formato";
 
 interface Props {
@@ -37,6 +46,10 @@ export default function PerfumeForm({ inicial, onGuardar, onCancelar }: Props) {
   const [genero, setGenero] = useState<Genero>(inicial?.genero ?? "unisex");
   const [imagen, setImagen] = useState(inicial?.imagen ?? "");
   const [disponible, setDisponible] = useState(inicial?.disponible ?? true);
+  const [notasImagenes, setNotasImagenes] = useState<Record<string, string>>(
+    inicial?.notas_imagenes ?? {}
+  );
+  const [importando, setImportando] = useState(false);
   const [procesandoImagen, setProcesandoImagen] = useState(false);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState("");
@@ -61,6 +74,30 @@ export default function PerfumeForm({ inicial, onGuardar, onCancelar }: Props) {
     }
   };
 
+  const alElegirReferencia = async (ref: Referencia) => {
+    setNombre(`${ref.nombre} ${ref.marca}`.trim());
+    setImportando(true);
+    setError("");
+    try {
+      const b = await importarReferencia(ref.perfume_url);
+      setNombre(b.nombre);
+      setDescripcion(b.descripcion);
+      setGenero(b.genero);
+      setNotasSalida(notasATexto(b.notas_salida));
+      setNotasMedias(notasATexto(b.notas_medias));
+      setNotasBase(notasATexto(b.notas_base));
+      setNotasImagenes(b.notas_imagenes);
+      // No reemplaza una foto propia ya subida.
+      if (b.imagen && !imagen.startsWith("data:")) setImagen(b.imagen);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "No se pudieron traer los datos."
+      );
+    } finally {
+      setImportando(false);
+    }
+  };
+
   const alEnviar = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!nombre.trim()) {
@@ -80,6 +117,7 @@ export default function PerfumeForm({ inicial, onGuardar, onCancelar }: Props) {
         genero,
         imagen,
         disponible,
+        notas_imagenes: notasImagenes,
       });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Error al guardar");
@@ -102,11 +140,15 @@ export default function PerfumeForm({ inicial, onGuardar, onCancelar }: Props) {
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="flex flex-col gap-1 text-sm">
           Nombre *
-          <input
-            value={nombre}
-            onChange={(e) => setNombre(e.target.value)}
+          <BuscadorPerfume
+            valor={nombre}
+            onCambiar={setNombre}
+            onElegir={alElegirReferencia}
             className={campo}
           />
+          {importando && (
+            <span className="text-xs text-bloom-muted">Trayendo datos…</span>
+          )}
         </label>
         <label className="flex flex-col gap-1 text-sm">
           Género
@@ -166,6 +208,21 @@ export default function PerfumeForm({ inicial, onGuardar, onCancelar }: Props) {
       <p className="-mt-2 text-xs text-bloom-muted">
         Separa cada nota con una coma.
       </p>
+      {[notasSalida, notasMedias, notasBase].some((t) => t.trim()) && (
+        <div className="grid gap-4 sm:grid-cols-3">
+          {[notasSalida, notasMedias, notasBase].map((texto, i) => (
+            <div key={i} className="flex flex-wrap items-start gap-2">
+              {textoANotas(texto).map((nota) => (
+                <NotaChip
+                  key={nota}
+                  nombre={nota}
+                  imagen={imagenDeNota(nota, notasImagenes)}
+                />
+              ))}
+            </div>
+          ))}
+        </div>
+      )}
 
       <div className="flex flex-wrap items-center gap-4">
         <label className="flex cursor-pointer flex-col gap-1 text-sm">
@@ -205,7 +262,7 @@ export default function PerfumeForm({ inicial, onGuardar, onCancelar }: Props) {
       <div className="flex gap-3">
         <button
           type="submit"
-          disabled={guardando || procesandoImagen}
+          disabled={guardando || procesandoImagen || importando}
           className="rounded-full bg-bloom-pink px-6 py-2.5 font-medium text-white transition-colors hover:bg-bloom-rosa disabled:opacity-50"
         >
           {guardando ? "Guardando…" : "Guardar"}

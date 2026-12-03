@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from .auth import admin_optional, admin_required
 from .db import perfumes_collection
 from .models import PerfumeIn, PerfumeOut
+from .referencias import completar_imagenes_notas, guardar_imagenes_notas
 
 router = APIRouter(prefix="/perfumes", tags=["perfumes"])
 
@@ -15,6 +16,15 @@ router = APIRouter(prefix="/perfumes", tags=["perfumes"])
 def _a_perfume_out(doc: dict[str, Any]) -> PerfumeOut:
     doc["id"] = str(doc.pop("_id"))
     return PerfumeOut(**doc)
+
+
+def _a_documento(perfume: PerfumeIn) -> dict[str, Any]:
+    """Deja en `notas_imagenes` solo las notas actuales, completando las que se conozcan."""
+    doc = perfume.model_dump()
+    notas = [*perfume.notas_salida, *perfume.notas_medias, *perfume.notas_base]
+    guardar_imagenes_notas(perfume.notas_imagenes)
+    doc["notas_imagenes"] = completar_imagenes_notas(notas, perfume.notas_imagenes)
+    return doc
 
 
 def _object_id(id: str) -> ObjectId:
@@ -41,7 +51,7 @@ def detalle(id: str) -> PerfumeOut:
 
 @router.post("", response_model=PerfumeOut, status_code=201, dependencies=[Depends(admin_required)])
 def crear(perfume: PerfumeIn) -> PerfumeOut:
-    doc = perfume.model_dump()
+    doc = _a_documento(perfume)
     doc["creado_en"] = datetime.now(timezone.utc)
     resultado = perfumes_collection().insert_one(doc)
     doc["_id"] = resultado.inserted_id
@@ -52,7 +62,7 @@ def crear(perfume: PerfumeIn) -> PerfumeOut:
 def actualizar(id: str, perfume: PerfumeIn) -> PerfumeOut:
     doc = perfumes_collection().find_one_and_update(
         {"_id": _object_id(id)},
-        {"$set": perfume.model_dump()},
+        {"$set": _a_documento(perfume)},
         return_document=True,
     )
     if doc is None:

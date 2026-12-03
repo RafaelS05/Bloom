@@ -1,0 +1,35 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "backend-prueba",
+      "runtimeExecutable": "C:/Users/Rafael/Documents/projects/bloom-perfumes/backend/.venv/Scripts/python.exe",
+      "runtimeArgs": [
+        "-m",
+        "uvicorn",
+        "app.main:app",
+        "--port",
+        "8000"
+      ],
+      "cwd": "C:/Users/Rafael/Documents/projects/bloom-perfumes/backend",
+      "env": {
+        "DB_NAME": "bloom_test_ui",
+        "ADMIN_USER": "prueba@bloom.test",
+        "ADMIN_PASSWORD": "prueba-local-123",
+        "FRONTEND_URL": "*"
+      },
+      "port": 8000
+    },
+    {
+      "name": "frontend",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "dev",
+        "--prefix",
+        "frontend"
+      ],
+      "port": 3000
+    }
+  ]
+}

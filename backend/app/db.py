@@ -14,5 +14,19 @@ def get_client() -> MongoClient:
     return _client
 
 
+def _db():
+    return get_client()[get_settings().db_name]
+
+
 def perfumes_collection() -> Collection:
-    return get_client()[get_settings().db_name]["perfumes"]
+    return _db()["perfumes"]
+
+
+def referencias_collection() -> Collection:
+    """Caché de perfumes encontrados en PerfumAPI / Fragrantica (_id = URL de Fragrantica)."""
+    return _db()["referencias"]
+
+
+def notas_collection() -> Collection:
+    """Imagen conocida de cada nota (_id = nombre normalizado)."""
+    return _db()["notas"]

@@ -4,24 +4,33 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useCart } from "@/context/CartContext";
-import { obtenerPerfume, type Perfume } from "@/lib/api";
+import NotaChip from "@/components/NotaChip";
+import { imagenDeNota, obtenerPerfume, type Perfume } from "@/lib/api";
 import { ETIQUETA_GENERO } from "@/lib/formato";
 
-function Notas({ titulo, notas }: { titulo: string; notas: string[] }) {
+function Notas({
+  titulo,
+  notas,
+  imagenes,
+}: {
+  titulo: string;
+  notas: string[];
+  imagenes?: Record<string, string>;
+}) {
   if (notas.length === 0) return null;
   return (
     <div>
       <h3 className="mb-2 text-sm uppercase tracking-widest text-bloom-lila">
         {titulo}
       </h3>
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap items-start gap-3">
         {notas.map((nota) => (
-          <span
+          <NotaChip
             key={nota}
-            className="rounded-full border border-bloom-border bg-bloom-surface px-3 py-1 text-sm"
-          >
-            {nota}
-          </span>
+            nombre={nota}
+            imagen={imagenDeNota(nota, imagenes)}
+            tamano="grande"
+          />
         ))}
       </div>
     </div>
@@ -102,9 +111,9 @@ export default function DetallePerfume() {
           )}
           <div className="flex flex-col gap-5 rounded-2xl border border-bloom-border bg-bloom-card p-5">
             <h2 className="font-display text-xl">Pirámide olfativa</h2>
-            <Notas titulo="Notas de salida" notas={perfume.notas_salida} />
-            <Notas titulo="Notas medias" notas={perfume.notas_medias} />
-            <Notas titulo="Notas base" notas={perfume.notas_base} />
+            <Notas titulo="Notas de salida" notas={perfume.notas_salida} imagenes={perfume.notas_imagenes} />
+            <Notas titulo="Notas medias" notas={perfume.notas_medias} imagenes={perfume.notas_imagenes} />
+            <Notas titulo="Notas base" notas={perfume.notas_base} imagenes={perfume.notas_imagenes} />
           </div>
           <button
             onClick={alAgregar}

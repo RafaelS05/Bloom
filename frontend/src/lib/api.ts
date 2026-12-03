@@ -7,6 +7,8 @@ export interface Perfume {
   notas_salida: string[];
   notas_medias: string[];
   notas_base: string[];
+  /** Nombre de nota -> URL de su imagen (los perfumes viejos no lo tienen). */
+  notas_imagenes?: Record<string, string>;
   precio: number;
   genero: Genero;
   imagen: string;
@@ -15,6 +17,51 @@ export interface Perfume {
 }
 
 export type PerfumeDatos = Omit<Perfume, "id" | "creado_en">;
+
+/** Resultado del buscador del panel (PerfumAPI). */
+export interface Referencia {
+  nombre: string;
+  marca: string;
+  imagen_url: string;
+  perfume_url: string;
+}
+
+/** Datos para rellenar el formulario a partir de una referencia. */
+export interface Borrador {
+  nombre: string;
+  descripcion: string;
+  genero: Genero;
+  notas_salida: string[];
+  notas_medias: string[];
+  notas_base: string[];
+  notas_imagenes: Record<string, string>;
+  imagen: string;
+  perfume_url: string;
+}
+
+/** Clave para comparar nombres de notas: sin tildes, minúsculas y espacios simples. */
+export function normalizarNota(nota: string): string {
+  return nota
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean)
+    .join(" ");
+}
+
+export function imagenDeNota(
+  nota: string,
+  imagenes: Record<string, string> | undefined
+): string | undefined {
+  if (!imagenes) return undefined;
+  if (imagenes[nota]) return imagenes[nota];
+  const clave = normalizarNota(nota);
+  for (const [nombre, url] of Object.entries(imagenes)) {
+    if (normalizarNota(nombre) === clave) return url;
+  }
+  return undefined;
+}
 
 // Sin barra final: evita URLs como "https://api.vercel.app//perfumes" (404).
 export const API_URL = (
@@ -122,4 +169,24 @@ export async function eliminarPerfume(id: string): Promise<void> {
     headers: cabecerasAdmin(),
   });
   return manejar<void>(res);
+}
+
+export async function buscarReferencias(
+  q: string,
+  signal?: AbortSignal
+): Promise<Referencia[]> {
+  const res = await fetch(
+    `${API_URL}/referencias/buscar?q=${encodeURIComponent(q)}`,
+    { headers: cabecerasAdmin(), cache: "no-store", signal }
+  );
+  return manejar<Referencia[]>(res);
+}
+
+export async function importarReferencia(perfumeUrl: string): Promise<Borrador> {
+  const res = await fetch(`${API_URL}/referencias/importar`, {
+    method: "POST",
+    headers: cabecerasAdmin(),
+    body: JSON.stringify({ perfume_url: perfumeUrl }),
+  });
+  return manejar<Borrador>(res);
 }

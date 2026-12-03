@@ -3,7 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pymongo.errors import PyMongoError
 
-from . import auth, perfumes
+from . import auth, perfumes, referencias
 from .config import get_settings
 
 app = FastAPI(title="Bloom Perfumes API")
@@ -32,6 +32,7 @@ def error_mongo(_: Request, exc: PyMongoError) -> JSONResponse:
 
 app.include_router(auth.router)
 app.include_router(perfumes.router)
+app.include_router(referencias.router)
 
 
 @app.get("/")
