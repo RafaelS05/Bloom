@@ -16,8 +16,10 @@ export interface Perfume {
 
 export type PerfumeDatos = Omit<Perfume, "id" | "creado_en">;
 
-export const API_URL =
-  process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+// Sin barra final: evita URLs como "https://api.vercel.app//perfumes" (404).
+export const API_URL = (
+  process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000"
+).replace(/\/+$/, "");
 export const WHATSAPP_NUMBER =
   process.env.NEXT_PUBLIC_WHATSAPP_NUMBER ?? "";
 

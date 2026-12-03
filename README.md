@@ -56,9 +56,9 @@ Sube este proyecto a un repositorio de GitHub y crea **dos proyectos** en Vercel
 - **Root Directory**: `frontend` (Vercel detecta Next.js solo)
 - Variables de entorno:
   - `NEXT_PUBLIC_API_URL` = URL del proyecto backend (ej: `https://bloom-api.vercel.app`)
-  - `NEXT_PUBLIC_WHATSAPP_NUMBER` = número que recibe pedidos, con código de país y sin `+` (ej: `573001234567`)
+  - `NEXT_PUBLIC_WHATSAPP_NUMBER` = número que recibe pedidos, con código de país y sin `+` (ej: `50688887777` para Costa Rica). Recomendado: un chip aparte solo para el negocio, con WhatsApp Business y los demás teléfonos como dispositivos vinculados
 
-Después del primer deploy, vuelve al proyecto backend y actualiza `FRONTEND_URL` con la URL real del frontend para restringir CORS.
+Después del primer deploy, vuelve al proyecto backend y actualiza `FRONTEND_URL` con la URL real del frontend (sin `/` al final) para restringir CORS. Ojo: las variables `NEXT_PUBLIC_*` se fijan en el build, así que si las cambias en Vercel tienes que hacer **Redeploy** del frontend.
 
 ## Notas
 

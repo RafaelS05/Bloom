@@ -1,19 +1,34 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from pymongo.errors import PyMongoError
 
 from . import auth, perfumes
 from .config import get_settings
 
 app = FastAPI(title="Bloom Perfumes API")
 
-_frontend = get_settings().frontend_url
+_frontend = get_settings().frontend_url.strip().rstrip("/")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"] if _frontend == "*" else [_frontend, "http://localhost:3000"],
+    # Despliegues de preview del frontend (bloom-2wwj-<hash>-rafaels05s-projects.vercel.app)
+    allow_origin_regex=r"https://bloom-2wwj-[a-z0-9-]+-rafaels05s-projects\.vercel\.app",
     allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+
+# Un 500 sin manejar sale sin cabeceras CORS y el navegador solo muestra
+# "blocked by CORS policy". Con este handler el error de Mongo llega con CORS
+# y con un mensaje claro (además queda en los logs de Vercel).
+@app.exception_handler(PyMongoError)
+def error_mongo(_: Request, exc: PyMongoError) -> JSONResponse:
+    print(f"Error de MongoDB: {type(exc).__name__}: {exc}")
+    return JSONResponse(status_code=503, content={"detail": "Base de datos no disponible"})
+
 
 app.include_router(auth.router)
 app.include_router(perfumes.router)
