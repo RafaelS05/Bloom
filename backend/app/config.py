@@ -10,6 +10,7 @@ class Settings(BaseSettings):
     admin_password: str = "cambiame"
     jwt_secret: str = "cambiame-en-produccion"
     frontend_url: str = "*"
+    deepl_api_key: str = ""  # opcional: traduce descripciones al español
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 

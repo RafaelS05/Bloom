@@ -7,6 +7,7 @@ import NotaChip from "@/components/NotaChip";
 import {
   imagenDeNota,
   importarReferencia,
+  type Borrador,
   type Genero,
   type Perfume,
   type PerfumeDatos,
@@ -16,6 +17,8 @@ import { ETIQUETA_GENERO } from "@/lib/formato";
 
 interface Props {
   inicial?: Perfume;
+  /** Datos para rellenar un perfume nuevo (p. ej. importado con el bookmarklet). */
+  borrador?: Borrador;
   onGuardar: (datos: PerfumeDatos) => Promise<void>;
   onCancelar: () => void;
 }
@@ -31,23 +34,29 @@ function textoANotas(texto: string): string[] {
     .filter(Boolean);
 }
 
-export default function PerfumeForm({ inicial, onGuardar, onCancelar }: Props) {
-  const [nombre, setNombre] = useState(inicial?.nombre ?? "");
-  const [descripcion, setDescripcion] = useState(inicial?.descripcion ?? "");
+export default function PerfumeForm({
+  inicial,
+  borrador,
+  onGuardar,
+  onCancelar,
+}: Props) {
+  const base = inicial ?? borrador;
+  const [nombre, setNombre] = useState(base?.nombre ?? "");
+  const [descripcion, setDescripcion] = useState(base?.descripcion ?? "");
   const [notasSalida, setNotasSalida] = useState(
-    notasATexto(inicial?.notas_salida ?? [])
+    notasATexto(base?.notas_salida ?? [])
   );
   const [notasMedias, setNotasMedias] = useState(
-    notasATexto(inicial?.notas_medias ?? [])
+    notasATexto(base?.notas_medias ?? [])
   );
   const [notasBase, setNotasBase] = useState(
-    notasATexto(inicial?.notas_base ?? [])
+    notasATexto(base?.notas_base ?? [])
   );
-  const [genero, setGenero] = useState<Genero>(inicial?.genero ?? "unisex");
-  const [imagen, setImagen] = useState(inicial?.imagen ?? "");
+  const [genero, setGenero] = useState<Genero>(base?.genero ?? "unisex");
+  const [imagen, setImagen] = useState(inicial?.imagen ?? borrador?.imagen ?? "");
   const [disponible, setDisponible] = useState(inicial?.disponible ?? true);
   const [notasImagenes, setNotasImagenes] = useState<Record<string, string>>(
-    inicial?.notas_imagenes ?? {}
+    base?.notas_imagenes ?? {}
   );
   const [importando, setImportando] = useState(false);
   const [procesandoImagen, setProcesandoImagen] = useState(false);
@@ -225,15 +234,31 @@ export default function PerfumeForm({ inicial, onGuardar, onCancelar }: Props) {
       )}
 
       <div className="flex flex-wrap items-center gap-4">
-        <label className="flex cursor-pointer flex-col gap-1 text-sm">
+        <div className="flex flex-col gap-1 text-sm">
           Imagen
-          <input
-            type="file"
-            accept="image/*"
-            onChange={alElegirImagen}
-            className="text-sm file:mr-3 file:cursor-pointer file:rounded-full file:border-0 file:bg-bloom-pink file:px-4 file:py-2 file:text-white"
-          />
-        </label>
+          <div className="flex flex-wrap gap-2">
+            {/* En el celular abre directo la cámara trasera (fotos del stock). */}
+            <label className="cursor-pointer rounded-full bg-bloom-pink px-4 py-2 text-white hover:bg-bloom-rosa">
+              Tomar foto
+              <input
+                type="file"
+                accept="image/*"
+                capture="environment"
+                onChange={alElegirImagen}
+                className="sr-only"
+              />
+            </label>
+            <label className="cursor-pointer rounded-full border border-bloom-border px-4 py-2 text-bloom-muted hover:border-bloom-pink hover:text-bloom-text">
+              Elegir de la galería
+              <input
+                type="file"
+                accept="image/*"
+                onChange={alElegirImagen}
+                className="sr-only"
+              />
+            </label>
+          </div>
+        </div>
         {procesandoImagen && (
           <span className="text-sm text-bloom-muted">Procesando imagen…</span>
         )}

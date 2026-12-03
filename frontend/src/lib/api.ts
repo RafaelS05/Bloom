@@ -190,3 +190,15 @@ export async function importarReferencia(perfumeUrl: string): Promise<Borrador> 
   });
   return manejar<Borrador>(res);
 }
+
+/** Datos leídos por el bookmarklet en la página de Fragrantica. */
+export type DatosPagina = Record<string, unknown>;
+
+export async function importarDesdePagina(datos: DatosPagina): Promise<Borrador> {
+  const res = await fetch(`${API_URL}/referencias/desde-pagina`, {
+    method: "POST",
+    headers: cabecerasAdmin(),
+    body: JSON.stringify(datos),
+  });
+  return manejar<Borrador>(res);
+}

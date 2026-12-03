@@ -2,14 +2,17 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
+import BotonImportar from "@/components/BotonImportar";
 import PerfumeForm from "@/components/PerfumeForm";
 import {
   actualizarPerfume,
   borrarToken,
   crearPerfume,
   eliminarPerfume,
+  importarDesdePagina,
   leerToken,
   listarTodosPerfumes,
+  type Borrador,
   type Perfume,
   type PerfumeDatos,
 } from "@/lib/api";
@@ -22,6 +25,8 @@ export default function PanelAdmin() {
   const [error, setError] = useState("");
   const [mostrarForm, setMostrarForm] = useState(false);
   const [editando, setEditando] = useState<Perfume | null>(null);
+  const [borrador, setBorrador] = useState<Borrador | null>(null);
+  const [importando, setImportando] = useState(false);
 
   const salir = useCallback(() => {
     borrarToken();
@@ -49,6 +54,34 @@ export default function PanelAdmin() {
     cargar();
   }, [router, cargar]);
 
+  // Datos enviados por el botón "Importar a Bloom" desde Fragrantica (#importar=...).
+  useEffect(() => {
+    const prefijo = "#importar=";
+    if (!leerToken() || !window.location.hash.startsWith(prefijo)) return;
+    let datos: Record<string, unknown>;
+    try {
+      datos = JSON.parse(
+        decodeURIComponent(window.location.hash.slice(prefijo.length))
+      );
+    } catch {
+      return;
+    }
+    // Quita los datos de la URL para que recargar no vuelva a importar.
+    history.replaceState(null, "", window.location.pathname);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setImportando(true);
+    importarDesdePagina(datos)
+      .then((b) => {
+        setEditando(null);
+        setBorrador(b);
+        setMostrarForm(true);
+      })
+      .catch((err) =>
+        setError(err instanceof Error ? err.message : "No se pudo importar")
+      )
+      .finally(() => setImportando(false));
+  }, []);
+
   const alGuardar = async (datos: PerfumeDatos) => {
     if (editando) {
       await actualizarPerfume(editando.id, datos);
@@ -57,6 +90,7 @@ export default function PanelAdmin() {
     }
     setMostrarForm(false);
     setEditando(null);
+    setBorrador(null);
     await cargar();
   };
 
@@ -92,6 +126,7 @@ export default function PanelAdmin() {
           <button
             onClick={() => {
               setEditando(null);
+              setBorrador(null);
               setMostrarForm(true);
             }}
             className="rounded-full bg-bloom-pink px-5 py-2 font-medium text-white hover:bg-bloom-rosa"
@@ -117,14 +152,25 @@ export default function PanelAdmin() {
         </p>
       )}
 
+      <BotonImportar />
+
+      {importando && (
+        <p className="mt-4 text-sm text-bloom-muted">
+          Importando y traduciendo el perfume…
+        </p>
+      )}
+
       {mostrarForm && (
         <div className="mt-6">
           <PerfumeForm
+            key={editando?.id ?? borrador?.perfume_url ?? "nuevo"}
             inicial={editando ?? undefined}
+            borrador={borrador ?? undefined}
             onGuardar={alGuardar}
             onCancelar={() => {
               setMostrarForm(false);
               setEditando(null);
+              setBorrador(null);
             }}
           />
         </div>
@@ -176,6 +222,7 @@ export default function PanelAdmin() {
               </button>
               <button
                 onClick={() => {
+                  setBorrador(null);
                   setEditando(perfume);
                   setMostrarForm(true);
                   window.scrollTo({ top: 0, behavior: "smooth" });

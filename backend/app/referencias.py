@@ -8,19 +8,26 @@
 """
 
 import re
-import unicodedata
 from datetime import datetime, timezone
-from typing import Any
+from typing import Any, Literal
 from urllib.parse import quote
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from pymongo import UpdateOne
 
 from .auth import admin_required
+from .config import get_settings
 from .db import notas_collection, referencias_collection
 from .models import Genero
+from .traduccion import (
+    imagen_desde_espanol,
+    imagen_desde_ingles,
+    normalizar,
+    traducir_notas,
+    traducir_texto,
+)
 
 router = APIRouter(
     prefix="/referencias", tags=["referencias"], dependencies=[Depends(admin_required)]
@@ -58,20 +65,16 @@ class Borrador(BaseModel):
 # ---------- utilidades ----------
 
 
-def normalizar(texto: str) -> str:
-    """Clave para comparar notas: sin tildes, minúsculas y espacios simples."""
-    sin_tildes = unicodedata.normalize("NFKD", texto)
-    sin_tildes = "".join(c for c in sin_tildes if not unicodedata.combining(c))
-    return " ".join(sin_tildes.lower().split())
-
-
 def _genero(texto: str | None) -> Genero:
+    # Inglés ("for women and men") o español de fragrantica.es ("para Mujeres y Hombres").
     t = (texto or "").lower()
-    if "women and men" in t or "unisex" in t:
+    if "unisex" in t or ("women" in t and "men" in t.replace("women", "")) or (
+        "mujer" in t and "hombre" in t
+    ):
         return "unisex"
-    if "women" in t:
+    if "women" in t or "mujer" in t:
         return "femenino"
-    if "men" in t:
+    if "men" in t or "hombre" in t:
         return "masculino"
     return "unisex"
 
@@ -103,13 +106,34 @@ def guardar_imagenes_notas(imagenes: dict[str, str]) -> None:
 
 
 def completar_imagenes_notas(notas: list[str], conocidas: dict[str, str]) -> dict[str, str]:
-    """Devuelve {nota: imagen} para las notas dadas, usando el mapa recibido y la colección `notas`."""
+    """{nota: imagen} usando, en orden: el mapa recibido, la colección `notas` y la biblioteca."""
     por_clave = {normalizar(n): url for n, url in conocidas.items() if url}
     faltan = {normalizar(n) for n in notas if normalizar(n) not in por_clave}
     if faltan:
         for doc in notas_collection().find({"_id": {"$in": list(faltan)}}):
             por_clave[doc["_id"]] = doc["imagen"]
-    return {n: por_clave[normalizar(n)] for n in notas if normalizar(n) in por_clave}
+    resultado = {}
+    for n in notas:
+        if img := por_clave.get(normalizar(n)) or imagen_desde_espanol(n):
+            resultado[n] = img
+    return resultado
+
+
+def _traducir_piramide(
+    notas: dict[str, list[str]], imagenes_en: dict[str, str]
+) -> tuple[dict[str, list[str]], dict[str, str]]:
+    """Traduce las notas al español y les asigna imagen.
+
+    La imagen se busca con el nombre en inglés (biblioteca propia) y, si no hay, se usa la
+    que traía la nota (`imagenes_en`, p. ej. la del bookmarklet).
+    """
+    planas = [n for c in _NIVELES.values() for n in notas.get(c, [])]
+    traducidas = dict(zip(planas, traducir_notas(planas)))
+    imagenes = {}
+    for en, es in traducidas.items():
+        if img := imagen_desde_ingles(en) or imagen_desde_espanol(es) or imagenes_en.get(en):
+            imagenes[es] = img
+    return {c: [traducidas[n] for n in notas.get(c, [])] for c in _NIVELES.values()}, imagenes
 
 
 # ---------- endpoints ----------
@@ -177,24 +201,104 @@ def buscar(q: str = Query(min_length=2, max_length=80)) -> list[Referencia]:
 
 @router.post("/importar", response_model=Borrador)
 def importar(datos: ImportarIn) -> Borrador:
-    """Arma el borrador del formulario con un resultado de /buscar (ya guardado en caché)."""
+    """Arma el borrador del formulario, en español, con un resultado de /buscar."""
     url = datos.perfume_url.strip()
     ref = referencias_collection().find_one({"_id": url})
     if ref is None:
         raise HTTPException(status_code=404, detail="Perfume no encontrado; vuelve a buscarlo")
 
-    notas = ref.get("notas") or {}
+    es = ref.get("es")
+    if not es:
+        notas, imagenes = _traducir_piramide(ref.get("notas") or {}, ref.get("notas_imagenes") or {})
+        es = {
+            "descripcion": traducir_texto(ref.get("descripcion", "")),
+            "notas": notas,
+            "notas_imagenes": imagenes,
+        }
+        # Solo se guarda si DeepL tradujo; si no, se reintenta la próxima vez.
+        if get_settings().deepl_api_key.strip():
+            referencias_collection().update_one({"_id": url}, {"$set": {"es": es}})
+
+    return _borrador(
+        nombre=_nombre_completo(ref),
+        descripcion=es["descripcion"],
+        genero=ref.get("genero", "unisex"),
+        notas=es["notas"],
+        imagenes=es["notas_imagenes"],
+        imagen=ref.get("imagen_url", ""),
+        perfume_url=url,
+    )
+
+
+def _borrador(
+    *, nombre: str, descripcion: str, genero: Genero, notas: dict[str, list[str]],
+    imagenes: dict[str, str], imagen: str, perfume_url: str,
+) -> Borrador:
     salida, medias, base = (notas.get(c, []) for c in _NIVELES.values())
     return Borrador(
-        nombre=_nombre_completo(ref),
-        descripcion=ref.get("descripcion", ""),
-        genero=ref.get("genero", "unisex"),
+        nombre=nombre,
+        descripcion=descripcion,
+        genero=genero,
         notas_salida=salida,
         notas_medias=medias,
         notas_base=base,
-        notas_imagenes=completar_imagenes_notas(
-            [*salida, *medias, *base], ref.get("notas_imagenes") or {}
-        ),
-        imagen=ref.get("imagen_url", ""),
-        perfume_url=url,
+        notas_imagenes=completar_imagenes_notas([*salida, *medias, *base], imagenes),
+        imagen=imagen,
+        perfume_url=perfume_url,
+    )
+
+
+# ---------- bookmarklet ----------
+
+
+class NotaPagina(BaseModel):
+    nombre: str = Field(min_length=1, max_length=80)
+    imagen: str = Field(default="", max_length=500)
+
+
+class PaginaIn(BaseModel):
+    """Lo que el bookmarklet lee de la página de Fragrantica que la persona tiene abierta."""
+
+    url: str = Field(max_length=500)
+    nombre: str = Field(min_length=1, max_length=200)
+    marca: str = Field(default="", max_length=120)
+    genero: str = Field(default="", max_length=80)
+    descripcion: str = Field(default="", max_length=8000)
+    imagen: str = Field(default="", max_length=500)
+    idioma: str = Field(default="en", max_length=10)
+    notas: dict[Literal["top", "middle", "base"], list[NotaPagina]] = {}
+
+
+def _https(url: str) -> str:
+    return url if url.startswith("https://") else ""
+
+
+@router.post("/desde-pagina", response_model=Borrador)
+def desde_pagina(datos: PaginaIn) -> Borrador:
+    notas_en = {
+        _NIVELES[nivel]: [n.nombre.strip() for n in lista] for nivel, lista in datos.notas.items()
+    }
+    imagenes_pagina = {n.nombre.strip(): _https(n.imagen) for l in datos.notas.values() for n in l}
+    if datos.idioma.lower().startswith("es"):
+        # fragrantica.es: ya viene en español; la biblioteca propia tiene prioridad.
+        notas = notas_en
+        imagenes = {
+            n: img for n, pag in imagenes_pagina.items()
+            if (img := imagen_desde_espanol(n) or pag)
+        }
+        descripcion = datos.descripcion
+    else:
+        notas, imagenes = _traducir_piramide(notas_en, imagenes_pagina)
+        descripcion = traducir_texto(datos.descripcion)
+
+    marca = datos.marca.strip()
+    base = _nombre_sin_marca(datos.nombre, marca)
+    return _borrador(
+        nombre=f"{base} {marca}".strip(),
+        descripcion=descripcion,
+        genero=_genero(datos.genero),
+        notas=notas,
+        imagenes=imagenes,
+        imagen=_https(datos.imagen),
+        perfume_url=datos.url,
     )

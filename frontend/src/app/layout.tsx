@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Inter, Playfair_Display } from "next/font/google";
 import "./globals.css";
+import Link from "next/link";
 import Navbar from "@/components/Navbar";
 import { CartProvider } from "@/context/CartContext";
 
@@ -32,6 +33,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <main className="flex-1">{children}</main>
           <footer className="border-t border-bloom-border py-6 text-center text-sm text-bloom-muted">
             🌸 Bloom Perfumes — pedidos por WhatsApp
+            <span className="mx-2">·</span>
+            <Link href="/creditos" className="hover:text-bloom-text hover:underline">
+              Créditos de imágenes
+            </Link>
           </footer>
         </CartProvider>
       </body>
