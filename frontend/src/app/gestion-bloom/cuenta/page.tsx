@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import CampoPassword from "@/components/CampoPassword";
 import PanelNav from "@/components/PanelNav";
 import { cambiarPassword, guardarToken, quitarPasskey } from "@/lib/api";
 import { activarPasskey, nombreDispositivo, soportaPasskeys } from "@/lib/passkeys";
@@ -167,37 +168,31 @@ export default function MiCuenta() {
         <input type="hidden" autoComplete="username" value={perfil?.usuario ?? ""} readOnly />
         <label className="flex flex-col gap-1 text-sm">
           Contraseña actual
-          <input
-            type="password"
+          <CampoPassword
             value={actual}
-            onChange={(e) => setActual(e.target.value)}
+            onChange={setActual}
             autoComplete="current-password"
             required
-            className={campo}
           />
         </label>
         <label className="flex flex-col gap-1 text-sm">
           Contraseña nueva (mínimo 8 caracteres)
-          <input
-            type="password"
+          <CampoPassword
             value={nueva}
-            onChange={(e) => setNueva(e.target.value)}
+            onChange={setNueva}
             autoComplete="new-password"
             minLength={8}
             required
-            className={campo}
           />
         </label>
         <label className="flex flex-col gap-1 text-sm">
           Repite la contraseña nueva
-          <input
-            type="password"
+          <CampoPassword
             value={repetida}
-            onChange={(e) => setRepetida(e.target.value)}
+            onChange={setRepetida}
             autoComplete="new-password"
             minLength={8}
             required
-            className={campo}
           />
         </label>
         {msgPassword && (

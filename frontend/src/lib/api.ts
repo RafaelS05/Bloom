@@ -192,6 +192,27 @@ export async function verificarSegundoFactor(
   return manejar<RespuestaLogin>(res);
 }
 
+/** Entrar sin correo ni contraseña: reto para la passkey. */
+export async function opcionesEntrarConPasskey(): Promise<{
+  reto_id: string;
+  opciones: Record<string, unknown>;
+}> {
+  const res = await fetch(`${API_URL}/auth/passkey/opciones`, { method: "POST" });
+  return manejar(res);
+}
+
+export async function entrarConPasskeyApi(
+  reto_id: string,
+  credencial: unknown
+): Promise<RespuestaLogin> {
+  const res = await fetch(`${API_URL}/auth/passkey/entrar`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ reto_id, credencial }),
+  });
+  return manejar<RespuestaLogin>(res);
+}
+
 export async function miPerfil(): Promise<Perfil> {
   const res = await fetch(`${API_URL}/auth/yo`, {
     headers: cabecerasAdmin(),
@@ -353,4 +374,81 @@ export async function importarDesdePagina(datos: DatosPagina): Promise<Borrador>
     body: JSON.stringify(datos),
   });
   return manejar<Borrador>(res);
+}
+
+// ---------- pedidos ----------
+
+export type EstadoPedido = "nuevo" | "confirmado" | "entregado" | "cancelado";
+
+export interface ItemPedido {
+  perfume_id: string;
+  nombre: string;
+  cantidad: number;
+  precio_unitario: number;
+}
+
+export interface Pedido {
+  id: string;
+  creado: string;
+  nombre: string;
+  celular: string;
+  pago: "contado" | "credito";
+  envio: boolean;
+  metodo_envio: string | null;
+  direccion: string;
+  items: ItemPedido[];
+  total: number;
+  estado: EstadoPedido;
+  actualizado_por: string;
+}
+
+export interface PedidoNuevo {
+  nombre: string;
+  celular: string;
+  pago: "contado" | "credito";
+  envio: boolean;
+  metodo_envio: string | null;
+  direccion: string;
+  items: { perfume_id: string; nombre: string; cantidad: number }[];
+}
+
+/**
+ * Guarda una copia del pedido para el panel. `keepalive` deja que termine
+ * aunque la pestaña cambie a WhatsApp; si falla, el pedido igual llegó por WhatsApp.
+ */
+export function registrarPedido(pedido: PedidoNuevo): void {
+  fetch(`${API_URL}/pedidos`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(pedido),
+    keepalive: true,
+  }).catch(() => {});
+}
+
+export async function listarPedidos(): Promise<Pedido[]> {
+  const res = await fetch(`${API_URL}/pedidos`, {
+    headers: cabecerasAdmin(),
+    cache: "no-store",
+  });
+  return manejar<Pedido[]>(res);
+}
+
+export async function cambiarEstadoPedido(
+  id: string,
+  estado: EstadoPedido
+): Promise<Pedido> {
+  const res = await fetch(`${API_URL}/pedidos/${id}`, {
+    method: "PATCH",
+    headers: cabecerasAdmin(),
+    body: JSON.stringify({ estado }),
+  });
+  return manejar<Pedido>(res);
+}
+
+export async function eliminarPedido(id: string): Promise<void> {
+  const res = await fetch(`${API_URL}/pedidos/${id}`, {
+    method: "DELETE",
+    headers: cabecerasAdmin(),
+  });
+  return manejar<void>(res);
 }

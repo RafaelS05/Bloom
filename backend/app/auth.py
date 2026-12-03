@@ -5,6 +5,9 @@ Flujo:
    - Sin passkeys registradas -> devuelve el token de sesión.
    - Con passkeys -> devuelve `requiere_2fa` + opciones WebAuthn; el navegador
      pide Face ID / huella y manda la firma a POST /auth/2fa, que da el token.
+   - O directo con la passkey, sin correo ni contraseña
+     (POST /auth/passkey/opciones + POST /auth/passkey/entrar): la passkey ya es
+     dos factores en uno (el celular que la guarda + la cara/huella/PIN).
 2. Ya dentro, cada persona puede registrar passkeys en sus dispositivos
    (POST /auth/passkeys/opciones y POST /auth/passkeys).
 """
@@ -37,6 +40,7 @@ from .config import get_settings
 from .db import asegurar_indices, retos_collection, usuarios_collection
 from .models import (
     CambioPasswordIn,
+    EntrarPasskeyIn,
     LoginIn,
     LoginOut,
     OpcionesPasskeyOut,
@@ -104,7 +108,7 @@ def _crear_primer_admin(usuario: str, password: str) -> None:
 
 # ---------- retos WebAuthn (un solo uso) ----------
 
-def _guardar_reto(reto: bytes, usuario_id: ObjectId, tipo: str) -> str:
+def _guardar_reto(reto: bytes, usuario_id: ObjectId | None, tipo: str) -> str:
     reto_id = secrets.token_urlsafe(16)
     retos_collection().insert_one(
         {
@@ -118,7 +122,7 @@ def _guardar_reto(reto: bytes, usuario_id: ObjectId, tipo: str) -> str:
     return reto_id
 
 
-def _tomar_reto(reto_id: str, usuario_id: ObjectId, tipo: str) -> bytes | None:
+def _tomar_reto(reto_id: str, usuario_id: ObjectId | None, tipo: str) -> bytes | None:
     doc = retos_collection().find_one_and_delete(
         {"_id": reto_id, "usuario_id": usuario_id, "tipo": tipo}
     )
@@ -170,7 +174,6 @@ def login(datos: LoginIn, request: Request) -> LoginOut:
 
 @router.post("/2fa", response_model=LoginOut)
 def segundo_factor(datos: SegundoFactorIn, request: Request) -> LoginOut:
-    s = get_settings()
     usuario = leer_token(datos.token_2fa, tipo="2fa")
     ip = ip_cliente(request)
     revisar_bloqueo(usuario["usuario"], ip)
@@ -183,9 +186,21 @@ def segundo_factor(datos: SegundoFactorIn, request: Request) -> LoginOut:
     if reto is None or passkey is None:
         registrar_fallo(usuario["usuario"], ip)
         raise HTTPException(401, "No se pudo verificar. Intenta de nuevo.")
+    if not _verificar_firma(usuario, passkey, datos.credencial, reto):
+        registrar_fallo(usuario["usuario"], ip)
+        raise HTTPException(401, "No se pudo verificar. Intenta de nuevo.")
+    limpiar_fallos(usuario["usuario"])
+    return LoginOut(token=emitir_token(usuario), usuario=perfil(usuario))
+
+
+def _verificar_firma(
+    usuario: dict[str, Any], passkey: dict[str, Any], credencial: dict, reto: bytes
+) -> bool:
+    """Comprueba la firma de la passkey y actualiza su contador y último uso."""
+    s = get_settings()
     try:
         verificado = verify_authentication_response(
-            credential=datos.credencial,
+            credential=credencial,
             expected_challenge=reto,
             expected_rp_id=s.rp_id,
             expected_origin=s.origenes,
@@ -194,10 +209,8 @@ def segundo_factor(datos: SegundoFactorIn, request: Request) -> LoginOut:
             require_user_verification=True,
         )
     except WebAuthnException as exc:
-        print(f"2FA rechazado para {usuario['usuario']}: {exc}")
-        registrar_fallo(usuario["usuario"], ip)
-        raise HTTPException(401, "No se pudo verificar. Intenta de nuevo.")
-
+        print(f"Passkey rechazada para {usuario['usuario']}: {exc}")
+        return False
     usuarios_collection().update_one(
         {"_id": usuario["_id"], "passkeys.id": passkey["id"]},
         {
@@ -207,6 +220,49 @@ def segundo_factor(datos: SegundoFactorIn, request: Request) -> LoginOut:
             }
         },
     )
+    return True
+
+
+@router.post("/passkey/opciones", response_model=OpcionesPasskeyOut)
+def opciones_entrar_con_passkey(request: Request) -> OpcionesPasskeyOut:
+    """Reto para entrar sin correo: el celular ofrece las passkeys que tenga de Bloom."""
+    asegurar_indices()
+    revisar_bloqueo(None, ip_cliente(request))
+    opciones = generate_authentication_options(
+        rp_id=get_settings().rp_id,
+        user_verification=UserVerificationRequirement.REQUIRED,
+    )
+    reto_id = _guardar_reto(opciones.challenge, None, "entrar")
+    return OpcionesPasskeyOut(reto_id=reto_id, opciones=json.loads(options_to_json(opciones)))
+
+
+@router.post("/passkey/entrar", response_model=LoginOut)
+def entrar_con_passkey(datos: EntrarPasskeyIn, request: Request) -> LoginOut:
+    ip = ip_cliente(request)
+    revisar_bloqueo(None, ip)
+    reto = _tomar_reto(datos.reto_id, None, "entrar")
+    cred_id = datos.credencial.get("id")
+    usuario = (
+        usuarios_collection().find_one({"passkeys.id": cred_id})
+        if isinstance(cred_id, str) and cred_id
+        else None
+    )
+    passkey = next((p for p in (usuario or {}).get("passkeys", []) if p["id"] == cred_id), None)
+    if reto is None or usuario is None or passkey is None:
+        registrar_fallo(None, ip)
+        raise HTTPException(401, "No reconocimos este dispositivo. Entra con tu correo y contraseña.")
+    # Si el celular manda el identificador de la cuenta, debe coincidir.
+    user_handle = (datos.credencial.get("response") or {}).get("userHandle")
+    if user_handle and user_handle != usuario.get("webauthn_id"):
+        registrar_fallo(None, ip)
+        raise HTTPException(401, "No se pudo verificar. Intenta de nuevo.")
+    if not usuario.get("activo", True):
+        registrar_fallo(usuario["usuario"], ip)
+        raise HTTPException(401, "Tu acceso está desactivado. Habla con el administrador.")
+    revisar_bloqueo(usuario["usuario"], ip)
+    if not _verificar_firma(usuario, passkey, datos.credencial, reto):
+        registrar_fallo(usuario["usuario"], ip)
+        raise HTTPException(401, "No se pudo verificar. Intenta de nuevo.")
     limpiar_fallos(usuario["usuario"])
     return LoginOut(token=emitir_token(usuario), usuario=perfil(usuario))
 

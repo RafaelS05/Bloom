@@ -5,6 +5,8 @@ import {
   WebAuthnError,
 } from "@simplewebauthn/browser";
 import {
+  entrarConPasskeyApi,
+  opcionesEntrarConPasskey,
   opcionesPasskey,
   registrarPasskey,
   verificarSegundoFactor,
@@ -77,4 +79,18 @@ export async function confirmarConPasskey(
     pendiente.reto_id ?? "",
     credencial
   );
+}
+
+/** Entrar solo con Face ID / huella: el celular muestra las cuentas de Bloom que tenga. */
+export async function entrarConPasskey(): Promise<RespuestaLogin> {
+  const { reto_id, opciones } = await opcionesEntrarConPasskey();
+  let credencial;
+  try {
+    credencial = await startAuthentication({
+      optionsJSON: opciones as unknown as OpcionesLogin,
+    });
+  } catch (err) {
+    throw new Error(mensajeError(err));
+  }
+  return entrarConPasskeyApi(reto_id, credencial);
 }

@@ -10,7 +10,9 @@ _client: MongoClient | None = None
 def get_client() -> MongoClient:
     global _client
     if _client is None:
-        _client = MongoClient(get_settings().mongodb_uri)
+        # tz_aware: las fechas salen con zona (UTC) y el navegador las pasa bien
+        # a la hora de Costa Rica; sin esto se leían como hora local (+6 h).
+        _client = MongoClient(get_settings().mongodb_uri, tz_aware=True)
     return _client
 
 
@@ -30,6 +32,11 @@ def referencias_collection() -> Collection:
 def usuarios_collection() -> Collection:
     """Personas con acceso al panel (contraseña con hash bcrypt, rol y passkeys)."""
     return _db()["usuarios"]
+
+
+def pedidos_collection() -> Collection:
+    """Pedidos enviados desde la tienda (copia de lo que llega por WhatsApp)."""
+    return _db()["pedidos"]
 
 
 def intentos_collection() -> Collection:
@@ -54,6 +61,7 @@ def asegurar_indices() -> None:
     intentos_collection().create_index("fecha", expireAfterSeconds=15 * 60)
     intentos_collection().create_index("clave")
     retos_collection().create_index("creado", expireAfterSeconds=5 * 60)
+    pedidos_collection().create_index("creado")
     _indices_listos = True
 
 

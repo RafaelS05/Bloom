@@ -68,6 +68,11 @@ class SegundoFactorIn(BaseModel):
     credencial: dict
 
 
+class EntrarPasskeyIn(BaseModel):
+    reto_id: str
+    credencial: dict
+
+
 class OpcionesPasskeyOut(BaseModel):
     reto_id: str
     opciones: dict
@@ -97,3 +102,50 @@ class UsuarioCambiosIn(BaseModel):
     activo: bool | None = None
     password: str | None = Field(default=None, max_length=200)
     quitar_passkeys: bool = False
+
+
+EstadoPedido = Literal["nuevo", "confirmado", "entregado", "cancelado"]
+MetodoEnvio = Literal["correos", "encomienda", "mensajero"]
+
+
+class ItemPedidoIn(BaseModel):
+    perfume_id: str = Field(max_length=40)
+    # Solo se usa si el perfume ya no existe; si existe, nombre y precio salen de la base
+    nombre: str = Field(default="", max_length=200)
+    cantidad: int = Field(ge=1, le=99)
+
+
+class PedidoIn(BaseModel):
+    nombre: str = Field(min_length=1, max_length=80)
+    celular: str = Field(min_length=8, max_length=20)
+    pago: Literal["contado", "credito"] = "contado"
+    envio: bool = False
+    metodo_envio: MetodoEnvio | None = None
+    direccion: str = Field(default="", max_length=300)
+    items: list[ItemPedidoIn] = Field(min_length=1, max_length=50)
+
+
+class ItemPedidoOut(BaseModel):
+    perfume_id: str
+    nombre: str
+    cantidad: int
+    precio_unitario: float = 0
+
+
+class PedidoOut(BaseModel):
+    id: str
+    creado: datetime
+    nombre: str
+    celular: str
+    pago: str
+    envio: bool
+    metodo_envio: str | None = None
+    direccion: str = ""
+    items: list[ItemPedidoOut]
+    total: float = 0
+    estado: EstadoPedido = "nuevo"
+    actualizado_por: str = ""
+
+
+class PedidoCambiosIn(BaseModel):
+    estado: EstadoPedido

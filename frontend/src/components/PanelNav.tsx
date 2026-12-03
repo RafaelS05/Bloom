@@ -3,7 +3,7 @@
 import Link from "next/link";
 import type { Perfil } from "@/lib/api";
 
-type Seccion = "perfumes" | "cuenta" | "usuarios";
+type Seccion = "perfumes" | "pedidos" | "cuenta" | "usuarios";
 
 export default function PanelNav({
   perfil,
@@ -16,6 +16,7 @@ export default function PanelNav({
 }) {
   const enlaces: [Seccion, string, string][] = [
     ["perfumes", "Perfumes", "/gestion-bloom/panel"],
+    ["pedidos", "Pedidos", "/gestion-bloom/pedidos"],
     ["cuenta", "Mi cuenta", "/gestion-bloom/cuenta"],
     ...(perfil?.rol === "admin"
       ? ([["usuarios", "Usuarios", "/gestion-bloom/usuarios"]] as [Seccion, string, string][])

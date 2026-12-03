@@ -67,6 +67,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   }, [items, hidratado]);
 
   const agregar = (perfume: Perfume) => {
+    if (!perfume.disponible) return; // agotado: no se puede pedir
     // La marca va en el nombre para que llegue en el mensaje de WhatsApp.
     const nombre = perfume.marca
       ? `${perfume.nombre} - ${perfume.marca}`

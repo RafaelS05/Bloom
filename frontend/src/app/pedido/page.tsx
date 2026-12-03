@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useCart } from "@/context/CartContext";
-import { WHATSAPP_NUMBER } from "@/lib/api";
+import { listarPerfumes, registrarPedido, WHATSAPP_NUMBER } from "@/lib/api";
 import { formatearPrecio, METODOS_ENVIO, type MetodoEnvio } from "@/lib/formato";
 
 export default function Pedido() {
@@ -15,6 +15,14 @@ export default function Pedido() {
   const [metodoEnvio, setMetodoEnvio] = useState<MetodoEnvio | "">("");
   const [direccion, setDireccion] = useState("");
   const [error, setError] = useState("");
+  // Perfumes del carrito que se agotaron después de agregarlos.
+  const [agotados, setAgotados] = useState<Set<string>>(new Set());
+
+  useEffect(() => {
+    listarPerfumes()
+      .then((lista) => setAgotados(new Set(lista.filter((p) => !p.disponible).map((p) => p.id))))
+      .catch(() => {});
+  }, []);
 
   const conPrecio = items.filter((i) => (i.precio ?? 0) > 0);
   const total = conPrecio.reduce((s, i) => s + (i.precio ?? 0) * i.cantidad, 0);
@@ -24,6 +32,10 @@ export default function Pedido() {
   const enviarPedido = () => {
     if (!nombre.trim() || !celular.trim()) {
       setError("Por favor escribe tu nombre y tu número de celular.");
+      return;
+    }
+    if (items.some((i) => agotados.has(i.id))) {
+      setError("Quita del pedido los perfumes agotados para poder enviarlo.");
       return;
     }
     if (envio && !metodoEnvio) {
@@ -65,7 +77,18 @@ export default function Pedido() {
     const url = `https://wa.me/${numero}?text=${encodeURIComponent(
       lineas.join("\n")
     )}`;
+    // Primero WhatsApp (dentro del clic, si no Safari bloquea la ventana);
+    // la copia para el panel se manda en segundo plano.
     window.open(url, "_blank");
+    registrarPedido({
+      nombre: nombre.trim(),
+      celular: celular.trim(),
+      pago,
+      envio,
+      metodo_envio: envio ? metodoEnvio || null : null,
+      direccion: envio ? direccion.trim() : "",
+      items: items.map((i) => ({ perfume_id: i.id, nombre: i.nombre, cantidad: i.cantidad })),
+    });
     vaciar();
     setEnviado(true);
   };
@@ -139,8 +162,12 @@ export default function Pedido() {
                   (item.precio ?? 0) > 0 ? "font-medium text-bloom-primary" : "text-bloom-gold-text"
                 }`}
               >
-                {formatearPrecio(item.precio)}
-                {(item.precio ?? 0) > 0 && item.cantidad > 1 && (
+                {agotados.has(item.id) ? (
+                  <span className="font-semibold text-bloom-danger">Agotado · quítalo del pedido</span>
+                ) : (
+                  formatearPrecio(item.precio)
+                )}
+                {!agotados.has(item.id) && (item.precio ?? 0) > 0 && item.cantidad > 1 && (
                   <span className="font-normal text-bloom-muted"> c/u</span>
                 )}
               </p>

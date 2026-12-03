@@ -84,7 +84,9 @@ export default function DetallePerfume() {
             <img
               src={perfume.imagen}
               alt={perfume.nombre}
-              className="aspect-square w-full object-contain p-4"
+              className={`aspect-square w-full object-contain p-4 ${
+                perfume.disponible ? "" : "opacity-50 grayscale"
+              }`}
             />
           ) : (
             <div className="flex aspect-square items-center justify-center text-7xl opacity-40">
@@ -97,6 +99,11 @@ export default function DetallePerfume() {
             <span className="rounded-full border border-bloom-border bg-bloom-surface px-3 py-1 text-xs uppercase tracking-widest text-bloom-gold-text">
               {ETIQUETA_GENERO[perfume.genero]}
             </span>
+            {!perfume.disponible && (
+              <span className="ml-2 rounded-full bg-bloom-danger px-3 py-1 text-xs font-semibold uppercase tracking-widest text-white">
+                Agotado
+              </span>
+            )}
             {perfume.marca && (
               <p className="mt-3 text-sm uppercase tracking-widest text-bloom-gold-text">
                 {perfume.marca}
@@ -129,11 +136,22 @@ export default function DetallePerfume() {
             <Notas titulo="Notas medias" notas={perfume.notas_medias} imagenes={perfume.notas_imagenes} />
             <Notas titulo="Notas base" notas={perfume.notas_base} imagenes={perfume.notas_imagenes} />
           </div>
+          {!perfume.disponible && (
+            <p className="rounded-xl border border-bloom-danger/30 bg-bloom-danger/5 px-4 py-3 text-sm text-bloom-danger">
+              Este perfume está agotado por ahora. Escríbenos por WhatsApp si quieres
+              que te avisemos cuando vuelva.
+            </p>
+          )}
           <button
             onClick={alAgregar}
-            className="sticky bottom-[calc(env(safe-area-inset-bottom)+0.75rem)] z-10 rounded-full bg-bloom-primary py-3 text-lg font-medium text-white shadow-lg transition-colors hover:bg-bloom-primary-dark md:static md:shadow-none"
+            disabled={!perfume.disponible}
+            className="disabled:cursor-not-allowed disabled:bg-bloom-border disabled:text-bloom-muted disabled:shadow-none sticky bottom-[calc(env(safe-area-inset-bottom)+0.75rem)] z-10 rounded-full bg-bloom-primary py-3 text-lg font-medium text-white shadow-lg transition-colors hover:bg-bloom-primary-dark md:static md:shadow-none"
           >
-            {agregado ? "✓ Agregado al pedido" : "Agregar al pedido"}
+            {!perfume.disponible
+              ? "Agotado"
+              : agregado
+                ? "✓ Agregado al pedido"
+                : "Agregar al pedido"}
           </button>
         </div>
       </div>

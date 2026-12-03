@@ -70,10 +70,15 @@ def _desde() -> datetime:
     return datetime.now(timezone.utc) - timedelta(minutes=15)
 
 
-def revisar_bloqueo(usuario: str, ip: str) -> None:
+def revisar_bloqueo(usuario: str | None, ip: str) -> None:
+    """`usuario` None = intento sin correo (entrar solo con passkey): cuenta solo la IP."""
     asegurar_indices()
     col = intentos_collection()
-    fallos_usuario = col.count_documents({"clave": f"u:{usuario}", "fecha": {"$gte": _desde()}})
+    fallos_usuario = (
+        col.count_documents({"clave": f"u:{usuario}", "fecha": {"$gte": _desde()}})
+        if usuario
+        else 0
+    )
     fallos_ip = col.count_documents({"clave": f"ip:{ip}", "fecha": {"$gte": _desde()}})
     if fallos_usuario >= MAX_FALLOS_USUARIO or fallos_ip >= MAX_FALLOS_IP:
         raise HTTPException(
@@ -81,11 +86,12 @@ def revisar_bloqueo(usuario: str, ip: str) -> None:
         )
 
 
-def registrar_fallo(usuario: str, ip: str) -> None:
+def registrar_fallo(usuario: str | None, ip: str) -> None:
     ahora = datetime.now(timezone.utc)
-    intentos_collection().insert_many(
-        [{"clave": f"u:{usuario}", "fecha": ahora}, {"clave": f"ip:{ip}", "fecha": ahora}]
-    )
+    docs = [{"clave": f"ip:{ip}", "fecha": ahora}]
+    if usuario:
+        docs.append({"clave": f"u:{usuario}", "fecha": ahora})
+    intentos_collection().insert_many(docs)
 
 
 def limpiar_fallos(usuario: str) -> None:

@@ -1,9 +1,10 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import CampoPassword from "@/components/CampoPassword";
 import { guardarToken, iniciarSesion, type RespuestaLogin } from "@/lib/api";
-import { confirmarConPasskey } from "@/lib/passkeys";
+import { confirmarConPasskey, entrarConPasskey, soportaPasskeys } from "@/lib/passkeys";
 
 export default function LoginAdmin() {
   const router = useRouter();
@@ -13,6 +14,25 @@ export default function LoginAdmin() {
   const [cargando, setCargando] = useState(false);
   // Paso 2: la contraseña fue correcta y la cuenta tiene Face ID / huella.
   const [pendiente, setPendiente] = useState<RespuestaLogin | null>(null);
+  const [soporta, setSoporta] = useState(false);
+
+  useEffect(() => {
+    // Solo existe en el navegador (no en el render del servidor).
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setSoporta(soportaPasskeys());
+  }, []);
+
+  const entrarSinPassword = async () => {
+    setError("");
+    setCargando(true);
+    try {
+      entrar(await entrarConPasskey());
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "No se pudo entrar");
+    } finally {
+      setCargando(false);
+    }
+  };
 
   const entrar = (r: RespuestaLogin) => {
     if (!r.token) return false;
@@ -115,18 +135,35 @@ export default function LoginAdmin() {
         </label>
         <label className="flex flex-col gap-1 text-sm">
           Contraseña
-          <input
-            type="password"
+          <CampoPassword
             value={password}
-            onChange={(e) => setPassword(e.target.value)}
+            onChange={setPassword}
             autoComplete="current-password"
-            className="rounded-xl border border-bloom-border bg-bloom-surface px-4 py-2.5 outline-none focus:border-bloom-primary"
           />
         </label>
         {error && <p className="text-sm text-bloom-danger">{error}</p>}
         <button type="submit" disabled={cargando} className={botonPrincipal}>
           {cargando ? "Entrando…" : "Entrar"}
         </button>
+        {soporta && (
+          <>
+            <div className="flex items-center gap-3 text-xs text-bloom-muted">
+              <span className="h-px flex-1 bg-bloom-border" />o
+              <span className="h-px flex-1 bg-bloom-border" />
+            </div>
+            <button
+              type="button"
+              onClick={entrarSinPassword}
+              disabled={cargando}
+              className="flex items-center justify-center gap-2 rounded-full border border-bloom-primary py-3 font-medium text-bloom-primary transition-colors hover:bg-bloom-soft disabled:opacity-50"
+            >
+              <span aria-hidden>🔐</span> Entrar con Face ID / huella
+            </button>
+            <p className="-mt-2 text-center text-xs text-bloom-muted">
+              Funciona después de activarlo en &quot;Mi cuenta&quot;.
+            </p>
+          </>
+        )}
       </form>
     </div>
   );

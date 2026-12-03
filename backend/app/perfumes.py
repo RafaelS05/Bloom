@@ -5,7 +5,7 @@ from bson import ObjectId
 from bson.errors import InvalidId
 from fastapi import APIRouter, Depends, HTTPException
 
-from .seguridad import sesion_opcional, sesion_requerida
+from .seguridad import sesion_requerida
 from .db import perfumes_collection
 from .models import PerfumeIn, PerfumeOut
 from .referencias import completar_imagenes_notas, guardar_imagenes_notas
@@ -42,9 +42,9 @@ def _object_id(id: str) -> ObjectId:
 
 
 @router.get("", response_model=list[PerfumeOut])
-def listar(todos: bool = False, es_admin: bool = Depends(sesion_opcional)) -> list[PerfumeOut]:
-    filtro = {} if (todos and es_admin) else {"disponible": True}
-    docs = perfumes_collection().find(filtro).sort("creado_en", -1)
+def listar() -> list[PerfumeOut]:
+    # Los agotados también salen (el catálogo los marca "Agotado"), al final.
+    docs = perfumes_collection().find().sort([("disponible", -1), ("creado_en", -1)])
     return [_a_perfume_out(d) for d in docs]
 
 
