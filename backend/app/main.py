@@ -1,12 +1,18 @@
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from starlette.middleware.base import BaseHTTPMiddleware
 from pymongo.errors import PyMongoError
 
 from . import auth, pedidos, perfumes, referencias, usuarios
 from .config import get_settings
+from .limite import limitar_solicitudes
 
 app = FastAPI(title="Bloom Perfumes API")
+
+# El límite se agrega ANTES que CORS para quedar por dentro: así la respuesta
+# 429 también lleva cabeceras CORS y el navegador muestra el mensaje real.
+app.add_middleware(BaseHTTPMiddleware, dispatch=limitar_solicitudes)
 
 _frontend = get_settings().frontend_url.strip().rstrip("/")
 app.add_middleware(

@@ -24,7 +24,7 @@ export default function Pedido() {
       .catch(() => {});
   }, []);
 
-  const conPrecio = items.filter((i) => (i.precio ?? 0) > 0);
+  const conPrecio = items.filter((i) => (i.precio ?? 0) > 0 && !agotados.has(i.id));
   const total = conPrecio.reduce((s, i) => s + (i.precio ?? 0) * i.cantidad, 0);
   const faltanPrecios = conPrecio.length < items.length;
   const [enviado, setEnviado] = useState(false);

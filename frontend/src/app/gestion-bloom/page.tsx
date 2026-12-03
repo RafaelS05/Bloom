@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import CampoPassword from "@/components/CampoPassword";
-import { guardarToken, iniciarSesion, type RespuestaLogin } from "@/lib/api";
+import { guardarToken, iniciarSesion, leerToken, type RespuestaLogin } from "@/lib/api";
 import { confirmarConPasskey, entrarConPasskey, soportaPasskeys } from "@/lib/passkeys";
 
 export default function LoginAdmin() {
@@ -17,10 +17,15 @@ export default function LoginAdmin() {
   const [soporta, setSoporta] = useState(false);
 
   useEffect(() => {
+    // Ya con sesión: directo al panel (si expiró, el panel la manda de vuelta aquí).
+    if (leerToken()) {
+      router.replace("/gestion-bloom/panel");
+      return;
+    }
     // Solo existe en el navegador (no en el render del servidor).
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setSoporta(soportaPasskeys());
-  }, []);
+  }, [router]);
 
   const entrarSinPassword = async () => {
     setError("");

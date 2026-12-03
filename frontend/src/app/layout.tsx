@@ -47,6 +47,14 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <Link href="/creditos" className="hover:text-bloom-text hover:underline">
               Créditos de imágenes
             </Link>
+            <span className="hidden sm:inline">·</span>
+            {/* Discreto a propósito: los clientes no necesitan cuenta para pedir. */}
+            <Link
+              href="/gestion-bloom"
+              className="mt-2 rounded-full border border-bloom-border px-3 py-1 text-xs hover:border-bloom-primary hover:text-bloom-text sm:mt-0"
+            >
+              🔐 Acceso del equipo
+            </Link>
           </footer>
         </CartProvider>
       </body>

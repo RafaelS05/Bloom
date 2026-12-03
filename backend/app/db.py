@@ -44,6 +44,11 @@ def intentos_collection() -> Collection:
     return _db()["intentos_login"]
 
 
+def limites_collection() -> Collection:
+    """Contadores de solicitudes por IP y minuto (se borran solos a los 2 min)."""
+    return _db()["limites"]
+
+
 def retos_collection() -> Collection:
     """Retos (challenges) de WebAuthn de un solo uso (se borran solos a los 5 min)."""
     return _db()["retos_webauthn"]
@@ -62,6 +67,7 @@ def asegurar_indices() -> None:
     intentos_collection().create_index("clave")
     retos_collection().create_index("creado", expireAfterSeconds=5 * 60)
     pedidos_collection().create_index("creado")
+    limites_collection().create_index("creado", expireAfterSeconds=2 * 60)
     _indices_listos = True
 
 
