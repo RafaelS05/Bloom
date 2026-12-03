@@ -3,6 +3,8 @@ export type Genero = "masculino" | "femenino" | "unisex";
 export interface Perfume {
   id: string;
   nombre: string;
+  /** Vacío en perfumes creados antes de existir el campo. */
+  marca?: string;
   descripcion: string;
   notas_salida: string[];
   notas_medias: string[];
@@ -14,9 +16,44 @@ export interface Perfume {
   imagen: string;
   disponible: boolean;
   creado_en: string;
+  /** Quién lo guardó por última vez (lo pone el servidor). */
+  actualizado_por?: string;
+  actualizado_en?: string | null;
 }
 
-export type PerfumeDatos = Omit<Perfume, "id" | "creado_en">;
+export type PerfumeDatos = Omit<
+  Perfume,
+  "id" | "creado_en" | "actualizado_por" | "actualizado_en"
+>;
+
+export type Rol = "admin" | "editor";
+
+export interface PasskeyInfo {
+  id: string;
+  nombre: string;
+  creada: string;
+  ultimo_uso: string | null;
+}
+
+export interface Perfil {
+  id: string;
+  usuario: string;
+  nombre: string;
+  rol: Rol;
+  activo: boolean;
+  passkeys: PasskeyInfo[];
+}
+
+/** O trae `token` (sesión lista) o `requiere_2fa` con las opciones de la passkey. */
+export interface RespuestaLogin {
+  token: string | null;
+  usuario: Perfil | null;
+  requiere_2fa: boolean;
+  token_2fa: string | null;
+  reto_id: string | null;
+  // JSON de WebAuthn tal cual lo genera el backend
+  opciones: Record<string, unknown> | null;
+}
 
 /** Resultado del buscador del panel (PerfumAPI). */
 export interface Referencia {
@@ -29,6 +66,7 @@ export interface Referencia {
 /** Datos para rellenar el formulario a partir de una referencia. */
 export interface Borrador {
   nombre: string;
+  marca: string;
   descripcion: string;
   genero: Genero;
   notas_salida: string[];
@@ -132,14 +170,128 @@ export async function obtenerPerfume(id: string): Promise<Perfume> {
 export async function iniciarSesion(
   usuario: string,
   password: string
-): Promise<string> {
+): Promise<RespuestaLogin> {
   const res = await fetch(`${API_URL}/auth/login`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ usuario, password }),
   });
-  const { token } = await manejar<{ token: string }>(res);
-  return token;
+  return manejar<RespuestaLogin>(res);
+}
+
+export async function verificarSegundoFactor(
+  token_2fa: string,
+  reto_id: string,
+  credencial: unknown
+): Promise<RespuestaLogin> {
+  const res = await fetch(`${API_URL}/auth/2fa`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ token_2fa, reto_id, credencial }),
+  });
+  return manejar<RespuestaLogin>(res);
+}
+
+export async function miPerfil(): Promise<Perfil> {
+  const res = await fetch(`${API_URL}/auth/yo`, {
+    headers: cabecerasAdmin(),
+    cache: "no-store",
+  });
+  return manejar<Perfil>(res);
+}
+
+export async function cambiarPassword(
+  actual: string,
+  nueva: string
+): Promise<RespuestaLogin> {
+  const res = await fetch(`${API_URL}/auth/password`, {
+    method: "POST",
+    headers: cabecerasAdmin(),
+    body: JSON.stringify({ actual, nueva }),
+  });
+  return manejar<RespuestaLogin>(res);
+}
+
+export async function opcionesPasskey(): Promise<{
+  reto_id: string;
+  opciones: Record<string, unknown>;
+}> {
+  const res = await fetch(`${API_URL}/auth/passkeys/opciones`, {
+    method: "POST",
+    headers: cabecerasAdmin(),
+  });
+  return manejar(res);
+}
+
+export async function registrarPasskey(
+  reto_id: string,
+  credencial: unknown,
+  nombre: string
+): Promise<Perfil> {
+  const res = await fetch(`${API_URL}/auth/passkeys`, {
+    method: "POST",
+    headers: cabecerasAdmin(),
+    body: JSON.stringify({ reto_id, credencial, nombre }),
+  });
+  return manejar<Perfil>(res);
+}
+
+export async function quitarPasskey(id: string): Promise<Perfil> {
+  const res = await fetch(
+    `${API_URL}/auth/passkeys/${encodeURIComponent(id)}`,
+    { method: "DELETE", headers: cabecerasAdmin() }
+  );
+  return manejar<Perfil>(res);
+}
+
+// ---------- usuarios (solo admin) ----------
+
+export async function listarUsuarios(): Promise<Perfil[]> {
+  const res = await fetch(`${API_URL}/usuarios`, {
+    headers: cabecerasAdmin(),
+    cache: "no-store",
+  });
+  return manejar<Perfil[]>(res);
+}
+
+export async function crearUsuario(datos: {
+  nombre: string;
+  usuario: string;
+  password: string;
+  rol: Rol;
+}): Promise<Perfil> {
+  const res = await fetch(`${API_URL}/usuarios`, {
+    method: "POST",
+    headers: cabecerasAdmin(),
+    body: JSON.stringify(datos),
+  });
+  return manejar<Perfil>(res);
+}
+
+export async function cambiarUsuario(
+  id: string,
+  cambios: Partial<{
+    nombre: string;
+    rol: Rol;
+    activo: boolean;
+    password: string;
+    quitar_passkeys: boolean;
+  }>
+): Promise<Perfil> {
+  const res = await fetch(`${API_URL}/usuarios/${id}`, {
+    method: "PATCH",
+    headers: cabecerasAdmin(),
+    body: JSON.stringify(cambios),
+  });
+  return manejar<Perfil>(res);
+}
+
+export async function eliminarUsuario(id: string): Promise<void> {
+  const res = await fetch(`${API_URL}/usuarios/${id}`, {
+    method: "DELETE",
+    headers: cabecerasAdmin(),
+  });
+  return manejar<void>(res);
 }
 
 export async function crearPerfume(datos: PerfumeDatos): Promise<Perfume> {

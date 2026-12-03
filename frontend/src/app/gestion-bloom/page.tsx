@@ -2,7 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { guardarToken, iniciarSesion } from "@/lib/api";
+import { guardarToken, iniciarSesion, type RespuestaLogin } from "@/lib/api";
+import { confirmarConPasskey } from "@/lib/passkeys";
 
 export default function LoginAdmin() {
   const router = useRouter();
@@ -10,15 +11,23 @@ export default function LoginAdmin() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [cargando, setCargando] = useState(false);
+  // Paso 2: la contraseña fue correcta y la cuenta tiene Face ID / huella.
+  const [pendiente, setPendiente] = useState<RespuestaLogin | null>(null);
+
+  const entrar = (r: RespuestaLogin) => {
+    if (!r.token) return false;
+    guardarToken(r.token);
+    router.push("/gestion-bloom/panel");
+    return true;
+  };
 
   const alEnviar = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
     setCargando(true);
     try {
-      const token = await iniciarSesion(usuario, password);
-      guardarToken(token);
-      router.push("/gestion-bloom/panel");
+      const r = await iniciarSesion(usuario, password);
+      if (!entrar(r) && r.requiere_2fa) setPendiente(r);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Error al iniciar sesión");
     } finally {
@@ -26,16 +35,72 @@ export default function LoginAdmin() {
     }
   };
 
+  const verificar = async () => {
+    if (!pendiente) return;
+    setError("");
+    setCargando(true);
+    try {
+      entrar(await confirmarConPasskey(pendiente));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "No se pudo verificar");
+      // Cada reto sirve una sola vez: se pide uno nuevo para reintentar.
+      try {
+        const nuevo = await iniciarSesion(usuario, password);
+        if (nuevo.requiere_2fa) setPendiente(nuevo);
+      } catch (e2) {
+        setPendiente(null);
+        setError(e2 instanceof Error ? e2.message : "Vuelve a iniciar sesión");
+      }
+    } finally {
+      setCargando(false);
+    }
+  };
+
+  const tarjeta =
+    "flex w-full max-w-sm flex-col gap-4 rounded-2xl border border-bloom-border bg-bloom-card p-6 shadow-sm sm:p-8";
+  const botonPrincipal =
+    "mt-2 rounded-full bg-bloom-primary py-3 font-medium text-white transition-colors hover:bg-bloom-primary-dark disabled:opacity-50";
+
+  if (pendiente) {
+    return (
+      <div className="flex min-h-[70vh] items-center justify-center px-4">
+        <div className={tarjeta}>
+          <div className="text-center">
+            <p className="text-4xl">🔐</p>
+            <h1 className="mt-2 font-display text-2xl">Confirma que eres tú</h1>
+            <p className="mt-1 text-sm text-bloom-muted">
+              Usa Face ID, tu huella o el PIN de tu celular.
+            </p>
+          </div>
+          {error && <p className="text-sm text-bloom-danger">{error}</p>}
+          <button onClick={verificar} disabled={cargando} className={botonPrincipal}>
+            {cargando ? "Verificando…" : "Usar Face ID / huella"}
+          </button>
+          <button
+            onClick={() => {
+              setPendiente(null);
+              setPassword("");
+              setError("");
+            }}
+            className="text-sm text-bloom-muted underline"
+          >
+            Volver
+          </button>
+          <p className="text-center text-xs text-bloom-muted">
+            ¿Perdiste o cambiaste el celular? Pide al administrador que restablezca tu acceso.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="flex min-h-[70vh] items-center justify-center px-4">
-      <form
-        onSubmit={alEnviar}
-        className="flex w-full max-w-sm flex-col gap-4 rounded-2xl border border-bloom-border bg-bloom-card p-8"
-      >
+      <form onSubmit={alEnviar} className={tarjeta}>
         <div className="text-center">
           <p className="text-3xl">🌸</p>
           <h1 className="mt-2 font-display text-2xl">Panel Bloom</h1>
-          <p className="text-sm text-bloom-muted">Acceso administrador</p>
+          <p className="text-sm text-bloom-muted">Acceso para el equipo</p>
         </div>
         <label className="flex flex-col gap-1 text-sm">
           Correo
@@ -44,7 +109,8 @@ export default function LoginAdmin() {
             value={usuario}
             onChange={(e) => setUsuario(e.target.value)}
             autoComplete="username"
-            className="rounded-xl border border-bloom-border bg-bloom-surface px-4 py-2.5 outline-none focus:border-bloom-pink"
+            autoCapitalize="none"
+            className="rounded-xl border border-bloom-border bg-bloom-surface px-4 py-2.5 outline-none focus:border-bloom-primary"
           />
         </label>
         <label className="flex flex-col gap-1 text-sm">
@@ -54,15 +120,11 @@ export default function LoginAdmin() {
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             autoComplete="current-password"
-            className="rounded-xl border border-bloom-border bg-bloom-surface px-4 py-2.5 outline-none focus:border-bloom-pink"
+            className="rounded-xl border border-bloom-border bg-bloom-surface px-4 py-2.5 outline-none focus:border-bloom-primary"
           />
         </label>
-        {error && <p className="text-sm text-bloom-rosa">{error}</p>}
-        <button
-          type="submit"
-          disabled={cargando}
-          className="mt-2 rounded-full bg-bloom-pink py-2.5 font-medium text-white transition-colors hover:bg-bloom-rosa disabled:opacity-50"
-        >
+        {error && <p className="text-sm text-bloom-danger">{error}</p>}
+        <button type="submit" disabled={cargando} className={botonPrincipal}>
           {cargando ? "Entrando…" : "Entrar"}
         </button>
       </form>

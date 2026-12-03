@@ -3,50 +3,61 @@
 import Link from "next/link";
 import { useCart } from "@/context/CartContext";
 import type { Perfume } from "@/lib/api";
-import { ETIQUETA_GENERO } from "@/lib/formato";
+import { ETIQUETA_GENERO, formatearPrecio } from "@/lib/formato";
 
 export default function PerfumeCard({ perfume }: { perfume: Perfume }) {
   const { agregar } = useCart();
+  const enlace = `/perfume/${perfume.id}`;
 
   return (
-    <div className="group flex flex-col overflow-hidden rounded-2xl border border-bloom-border bg-bloom-card transition-all hover:-translate-y-1 hover:border-bloom-pink/60 hover:shadow-lg hover:shadow-bloom-pink/10">
-      <Link href={`/perfume/${perfume.id}`} className="block">
-        <div className="aspect-square w-full overflow-hidden bg-bloom-surface">
+    <div className="group flex min-w-0 flex-col overflow-hidden rounded-2xl border border-bloom-border bg-bloom-card shadow-sm transition-all hover:-translate-y-1 hover:border-bloom-gold/60 hover:shadow-lg">
+      <Link href={enlace} className="relative block">
+        <div className="aspect-square w-full overflow-hidden bg-white">
           {perfume.imagen ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={perfume.imagen}
               alt={perfume.nombre}
-              className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+              loading="lazy"
+              className="h-full w-full object-contain p-2 transition-transform duration-300 group-hover:scale-105"
             />
           ) : (
-            <div className="flex h-full w-full items-center justify-center text-5xl opacity-40">
+            <div className="flex h-full w-full items-center justify-center text-5xl opacity-30">
               🌸
             </div>
           )}
         </div>
+        <span className="absolute left-2 top-2 rounded-full bg-white/90 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-bloom-gold-text shadow-sm sm:text-[11px]">
+          {ETIQUETA_GENERO[perfume.genero]}
+        </span>
       </Link>
-      <div className="flex flex-1 flex-col gap-2 p-4">
-        <div className="flex items-start justify-between gap-2">
-          <Link href={`/perfume/${perfume.id}`}>
-            <h3 className="font-display text-lg font-semibold leading-snug hover:text-bloom-rosa">
-              {perfume.nombre}
-            </h3>
-          </Link>
-          <span className="mt-0.5 shrink-0 rounded-full border border-bloom-border bg-bloom-surface px-2 py-0.5 text-[11px] uppercase tracking-wide text-bloom-lila">
-            {ETIQUETA_GENERO[perfume.genero]}
-          </span>
-        </div>
-        <p className="line-clamp-2 text-sm text-bloom-muted">
+      <div className="flex flex-1 flex-col gap-1 p-3 sm:p-4">
+        {perfume.marca && (
+          <p className="truncate text-[11px] uppercase tracking-widest text-bloom-gold-text sm:text-xs">
+            {perfume.marca}
+          </p>
+        )}
+        <Link href={enlace}>
+          <h3 className="line-clamp-2 break-words font-display text-base font-semibold leading-snug hover:text-bloom-primary sm:text-lg">
+            {perfume.nombre}
+          </h3>
+        </Link>
+        <p className="hidden text-sm text-bloom-muted sm:line-clamp-2">
           {perfume.descripcion}
         </p>
-        <div className="mt-auto flex items-center justify-between pt-2">
-          <span className="text-sm font-medium text-bloom-gold">
-            Precio a consultar
+        <div className="mt-auto flex flex-col gap-2 pt-2 sm:flex-row sm:items-center sm:justify-between">
+          <span
+            className={
+              perfume.precio > 0
+                ? "text-base font-semibold text-bloom-primary"
+                : "text-xs font-medium text-bloom-gold-text sm:text-sm"
+            }
+          >
+            {formatearPrecio(perfume.precio)}
           </span>
           <button
             onClick={() => agregar(perfume)}
-            className="rounded-full bg-bloom-pink px-4 py-1.5 text-sm font-medium text-white transition-colors hover:bg-bloom-rosa"
+            className="w-full rounded-full bg-bloom-primary px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-bloom-primary-dark active:scale-[0.98] sm:w-auto sm:py-1.5"
           >
             Agregar
           </button>

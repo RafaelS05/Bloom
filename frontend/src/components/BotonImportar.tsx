@@ -13,12 +13,13 @@ export default function BotonImportar() {
     enlace.current?.setAttribute("href", codigoBookmarklet(window.location.origin));
   }, [abierto]);
 
+  // Solo en computadora: los favoritos del celular no ejecutan bookmarklets.
   return (
-    <div className="mt-6 rounded-2xl border border-bloom-border bg-bloom-card p-4 text-sm">
+    <div className="mt-6 hidden rounded-2xl border border-bloom-border bg-bloom-card p-4 text-sm md:block">
       <button
         type="button"
         onClick={() => setAbierto((a) => !a)}
-        className="font-medium text-bloom-lila hover:underline"
+        className="font-medium text-bloom-gold-text hover:underline"
       >
         {abierto ? "▾" : "▸"} Importar perfumes desde Fragrantica (computadora)
       </button>
@@ -36,7 +37,7 @@ export default function BotonImportar() {
               <a
                 ref={enlace}
                 onClick={(e) => e.preventDefault()}
-                className="inline-block cursor-grab rounded-full bg-bloom-pink px-4 py-1.5 font-medium text-white"
+                className="inline-block cursor-grab rounded-full bg-bloom-primary px-4 py-1.5 font-medium text-white"
               >
                 Importar a Bloom
               </a>

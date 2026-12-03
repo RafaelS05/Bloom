@@ -1,27 +1,61 @@
 @import "tailwindcss";
 
+/* Paleta "próspera": verde esmeralda, blancos marfil y dorado. */
 @theme {
-  --color-bloom-bg: #120d1a;
-  --color-bloom-surface: #1d1527;
-  --color-bloom-card: #241a31;
-  --color-bloom-border: #3a2b4f;
-  --color-bloom-pink: #e84393;
-  --color-bloom-rosa: #fd79a8;
-  --color-bloom-lila: #a29bfe;
-  --color-bloom-gold: #eec86c;
-  --color-bloom-text: #f6effc;
-  --color-bloom-muted: #a795bb;
+  --color-bloom-bg: #f7f4ec;
+  --color-bloom-surface: #fbf9f4;
+  --color-bloom-card: #ffffff;
+  --color-bloom-border: #e3dac4;
+  --color-bloom-primary: #1f5f3f;
+  --color-bloom-primary-dark: #154530;
+  --color-bloom-soft: #e6f0ea;
+  --color-bloom-gold: #c9a227;
+  --color-bloom-gold-text: #8a6a16;
+  --color-bloom-danger: #b42318;
+  --color-bloom-text: #1b2a21;
+  --color-bloom-muted: #5d6b62;
   --font-display: var(--font-playfair), Georgia, serif;
   --font-body: var(--font-inter), system-ui, sans-serif;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
 }
 
 body {
   background-color: var(--color-bloom-bg);
   background-image:
-    radial-gradient(ellipse 80% 50% at 50% -10%, rgba(232, 67, 147, 0.14), transparent),
-    radial-gradient(ellipse 60% 40% at 90% 20%, rgba(162, 155, 254, 0.08), transparent);
+    radial-gradient(ellipse 80% 45% at 50% -10%, rgba(31, 95, 63, 0.1), transparent),
+    radial-gradient(ellipse 60% 40% at 90% 15%, rgba(201, 162, 39, 0.1), transparent);
   background-repeat: no-repeat;
   color: var(--color-bloom-text);
   font-family: var(--font-body);
   min-height: 100vh;
+  min-height: 100dvh;
+  /* iPhone con notch / barra inferior */
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+}
+
+/* iOS hace zoom al enfocar campos con letra menor a 16px: se evita en celulares. */
+@media (max-width: 639px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+
+button,
+a,
+label {
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Filas desplazables con el dedo, sin barra visible. */
+.sin-barra {
+  scrollbar-width: none;
+}
+.sin-barra::-webkit-scrollbar {
+  display: none;
 }

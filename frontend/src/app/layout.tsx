@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Inter, Playfair_Display } from "next/font/google";
 import "./globals.css";
 import Link from "next/link";
@@ -21,6 +21,13 @@ export const metadata: Metadata = {
     "Catálogo de perfumes Bloom — descubre tu fragancia y haz tu pedido por WhatsApp.",
 };
 
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover", // usa toda la pantalla en iPhone con notch (con safe-area en CSS)
+  themeColor: "#1f5f3f",
+};
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
@@ -31,9 +38,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <CartProvider>
           <Navbar />
           <main className="flex-1">{children}</main>
-          <footer className="border-t border-bloom-border py-6 text-center text-sm text-bloom-muted">
-            🌸 Bloom Perfumes — pedidos por WhatsApp
-            <span className="mx-2">·</span>
+          <footer
+            className="flex flex-col items-center gap-1 border-t border-bloom-border px-4 pt-6 text-center text-sm text-bloom-muted sm:flex-row sm:justify-center sm:gap-2"
+            style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 1.5rem)" }}
+          >
+            <span>🌸 Bloom Perfumes — pedidos por WhatsApp</span>
+            <span className="hidden sm:inline">·</span>
             <Link href="/creditos" className="hover:text-bloom-text hover:underline">
               Créditos de imágenes
             </Link>

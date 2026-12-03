@@ -4,13 +4,21 @@ import Link from "next/link";
 import { useState } from "react";
 import { useCart } from "@/context/CartContext";
 import { WHATSAPP_NUMBER } from "@/lib/api";
+import { formatearPrecio, METODOS_ENVIO, type MetodoEnvio } from "@/lib/formato";
 
 export default function Pedido() {
   const { items, quitar, cambiarCantidad, vaciar, cantidadTotal } = useCart();
   const [nombre, setNombre] = useState("");
   const [celular, setCelular] = useState("");
   const [pago, setPago] = useState<"contado" | "credito">("contado");
+  const [envio, setEnvio] = useState(false);
+  const [metodoEnvio, setMetodoEnvio] = useState<MetodoEnvio | "">("");
+  const [direccion, setDireccion] = useState("");
   const [error, setError] = useState("");
+
+  const conPrecio = items.filter((i) => (i.precio ?? 0) > 0);
+  const total = conPrecio.reduce((s, i) => s + (i.precio ?? 0) * i.cantidad, 0);
+  const faltanPrecios = conPrecio.length < items.length;
   const [enviado, setEnviado] = useState(false);
 
   const enviarPedido = () => {
@@ -18,16 +26,39 @@ export default function Pedido() {
       setError("Por favor escribe tu nombre y tu número de celular.");
       return;
     }
+    if (envio && !metodoEnvio) {
+      setError("Elige el método de envío.");
+      return;
+    }
+    if (envio && direccion.trim().length < 10) {
+      setError("Escribe la dirección completa para el envío.");
+      return;
+    }
     setError("");
+    const metodo = METODOS_ENVIO.find((m) => m.valor === metodoEnvio);
     const lineas = [
       "*Pedido Bloom*",
       "",
       `*Nombre:* ${nombre.trim()}`,
       `*Celular:* +506 ${celular.trim()}`,
       `*Pago:* ${pago === "credito" ? "Crédito" : "Contado"}`,
+      `*Entrega:* ${envio && metodo ? `Envío por ${metodo.etiqueta}` : "Retiro / coordinar"}`,
+      ...(envio ? [`*Dirección:* ${direccion.trim()}`] : []),
       "",
       "*Perfumes:*",
-      ...items.map((i) => `- ${i.nombre} (x${i.cantidad})`),
+      ...items.map((i) =>
+        (i.precio ?? 0) > 0
+          ? `- ${i.nombre} (x${i.cantidad}) · ${formatearPrecio((i.precio ?? 0) * i.cantidad)}`
+          : `- ${i.nombre} (x${i.cantidad}) · precio a consultar`
+      ),
+      ...(total > 0
+        ? [
+            "",
+            `*Total${faltanPrecios ? " parcial" : ""}:* ${formatearPrecio(total)}${
+              envio ? " + envío" : ""
+            }`,
+          ]
+        : []),
     ];
     // wa.me solo acepta dígitos (sin '+', espacios ni guiones)
     const numero = WHATSAPP_NUMBER.replace(/\D/g, "");
@@ -51,7 +82,7 @@ export default function Pedido() {
         </p>
         <Link
           href="/"
-          className="mt-6 inline-block rounded-full bg-bloom-pink px-6 py-2.5 font-medium text-white hover:bg-bloom-rosa"
+          className="mt-6 inline-block rounded-full bg-bloom-primary px-6 py-2.5 font-medium text-white hover:bg-bloom-primary-dark"
         >
           Volver al catálogo
         </Link>
@@ -69,7 +100,7 @@ export default function Pedido() {
         </p>
         <Link
           href="/"
-          className="mt-6 inline-block rounded-full bg-bloom-pink px-6 py-2.5 font-medium text-white hover:bg-bloom-rosa"
+          className="mt-6 inline-block rounded-full bg-bloom-primary px-6 py-2.5 font-medium text-white hover:bg-bloom-primary-dark"
         >
           Ver catálogo
         </Link>
@@ -78,16 +109,16 @@ export default function Pedido() {
   }
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-10">
-      <h1 className="font-display text-4xl font-semibold">Mi pedido</h1>
+    <div className="mx-auto max-w-3xl px-4 py-6 sm:py-10">
+      <h1 className="font-display text-3xl font-semibold sm:text-4xl">Mi pedido</h1>
 
-      <ul className="mt-8 flex flex-col gap-4">
+      <ul className="mt-6 flex flex-col gap-3 sm:mt-8 sm:gap-4">
         {items.map((item) => (
           <li
             key={item.id}
-            className="flex items-center gap-4 rounded-2xl border border-bloom-border bg-bloom-card p-4"
+            className="flex flex-wrap items-center gap-3 rounded-2xl border border-bloom-border bg-bloom-card p-3 shadow-sm sm:flex-nowrap sm:gap-4 sm:p-4"
           >
-            <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-bloom-surface">
+            <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-white">
               {item.imagen ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
@@ -101,14 +132,23 @@ export default function Pedido() {
                 </div>
               )}
             </div>
-            <div className="min-w-0 flex-1">
-              <p className="truncate font-medium">{item.nombre}</p>
-              <p className="text-sm text-bloom-gold">Precio a consultar</p>
+            <div className="min-w-[11rem] flex-1 sm:min-w-0">
+              <p className="line-clamp-2 break-words font-medium">{item.nombre}</p>
+              <p
+                className={`text-sm ${
+                  (item.precio ?? 0) > 0 ? "font-medium text-bloom-primary" : "text-bloom-gold-text"
+                }`}
+              >
+                {formatearPrecio(item.precio)}
+                {(item.precio ?? 0) > 0 && item.cantidad > 1 && (
+                  <span className="font-normal text-bloom-muted"> c/u</span>
+                )}
+              </p>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="ml-auto flex items-center gap-2">
               <button
                 onClick={() => cambiarCantidad(item.id, item.cantidad - 1)}
-                className="h-8 w-8 rounded-full border border-bloom-border hover:border-bloom-pink"
+                className="h-9 w-9 rounded-full border border-bloom-border bg-white hover:border-bloom-primary"
                 aria-label="Quitar uno"
               >
                 −
@@ -116,7 +156,7 @@ export default function Pedido() {
               <span className="w-6 text-center">{item.cantidad}</span>
               <button
                 onClick={() => cambiarCantidad(item.id, item.cantidad + 1)}
-                className="h-8 w-8 rounded-full border border-bloom-border hover:border-bloom-pink"
+                className="h-9 w-9 rounded-full border border-bloom-border bg-white hover:border-bloom-primary"
                 aria-label="Agregar uno"
               >
                 +
@@ -124,7 +164,7 @@ export default function Pedido() {
             </div>
             <button
               onClick={() => quitar(item.id)}
-              className="text-bloom-muted transition-colors hover:text-bloom-rosa"
+              className="flex h-9 w-9 items-center justify-center text-bloom-muted transition-colors hover:text-bloom-danger"
               aria-label={`Quitar ${item.nombre}`}
             >
               ✕
@@ -133,20 +173,28 @@ export default function Pedido() {
         ))}
       </ul>
 
-      <div className="mt-4 flex items-center justify-between px-2">
+      <div className="mt-4 flex flex-col-reverse items-start gap-2 px-2 sm:flex-row sm:items-center sm:justify-between">
         <button
           onClick={vaciar}
-          className="text-sm text-bloom-muted underline hover:text-bloom-rosa"
+          className="text-sm text-bloom-muted underline hover:text-bloom-danger"
         >
           Vaciar pedido
         </button>
-        <p className="text-sm text-bloom-muted">
-          {cantidadTotal} {cantidadTotal === 1 ? "perfume" : "perfumes"} · el
-          precio se confirma por WhatsApp
-        </p>
+        <div className="text-sm text-bloom-muted sm:text-right">
+          {total > 0 && (
+            <p className="text-lg font-semibold text-bloom-text">
+              Total{faltanPrecios ? " parcial" : ""}: {formatearPrecio(total)}
+            </p>
+          )}
+          <p>
+            {cantidadTotal} {cantidadTotal === 1 ? "perfume" : "perfumes"}
+            {faltanPrecios ? " · algunos precios se confirman por WhatsApp" : ""}
+            {envio ? " · envío aparte" : ""}
+          </p>
+        </div>
       </div>
 
-      <div className="mt-8 flex flex-col gap-4 rounded-2xl border border-bloom-border bg-bloom-card p-6">
+      <div className="mt-8 flex flex-col gap-4 rounded-2xl border border-bloom-border bg-bloom-card p-4 shadow-sm sm:p-6">
         <h2 className="font-display text-2xl">Datos para tu pedido</h2>
         <label className="flex flex-col gap-1 text-sm">
           Tu nombre
@@ -154,12 +202,12 @@ export default function Pedido() {
             value={nombre}
             onChange={(e) => setNombre(e.target.value)}
             placeholder="Ej: María Pérez"
-            className="rounded-xl border border-bloom-border bg-bloom-surface px-4 py-2.5 outline-none focus:border-bloom-pink"
+            className="w-full rounded-xl border border-bloom-border bg-bloom-surface px-4 py-2.5 outline-none focus:border-bloom-primary"
           />
         </label>
         <label className="flex flex-col gap-1 text-sm">
           Tu celular
-          <div className="flex items-center overflow-hidden rounded-xl border border-bloom-border bg-bloom-surface focus-within:border-bloom-pink">
+          <div className="flex items-center overflow-hidden rounded-xl border border-bloom-border bg-bloom-surface focus-within:border-bloom-primary">
             <span className="border-r border-bloom-border px-3 py-2.5 text-bloom-muted">
               +506
             </span>
@@ -168,7 +216,7 @@ export default function Pedido() {
               onChange={(e) => setCelular(e.target.value)}
               placeholder="Ej: 1234 5678"
               inputMode="tel"
-              className="w-full bg-transparent px-4 py-2.5 outline-none"
+              className="w-full min-w-0 bg-transparent px-4 py-2.5 outline-none"
             />
           </div>
         </label>
@@ -185,8 +233,8 @@ export default function Pedido() {
                 key={valor}
                 className={`flex-1 cursor-pointer rounded-xl border px-4 py-2.5 text-center transition-colors ${
                   pago === valor
-                    ? "border-bloom-pink bg-bloom-pink/15 text-bloom-rosa"
-                    : "border-bloom-border bg-bloom-surface hover:border-bloom-pink/50"
+                    ? "border-bloom-primary bg-bloom-soft text-bloom-primary"
+                    : "border-bloom-border bg-bloom-surface hover:border-bloom-primary/50"
                 }`}
               >
                 <input
@@ -202,7 +250,68 @@ export default function Pedido() {
             ))}
           </div>
         </fieldset>
-        {error && <p className="text-sm text-bloom-rosa">{error}</p>}
+        <div className="flex flex-col gap-3 text-sm">
+          <label
+            className={`flex cursor-pointer items-center gap-3 rounded-xl border px-4 py-3 transition-colors ${
+              envio
+                ? "border-bloom-primary bg-bloom-soft"
+                : "border-bloom-border bg-bloom-surface hover:border-bloom-primary/50"
+            }`}
+          >
+            <input
+              type="checkbox"
+              checked={envio}
+              onChange={(e) => setEnvio(e.target.checked)}
+              className="h-5 w-5 shrink-0 accent-bloom-primary"
+            />
+            <span>
+              <span className="font-medium">Envío</span>
+              <span className="block text-xs text-bloom-muted">
+                Márcalo si quieres que te lo enviemos
+              </span>
+            </span>
+          </label>
+          {envio && (
+            <>
+              <fieldset className="flex flex-col gap-2">
+                <legend className="mb-1">Método de envío</legend>
+                {METODOS_ENVIO.map((m) => (
+                  <label
+                    key={m.valor}
+                    className={`flex cursor-pointer items-center gap-3 rounded-xl border px-4 py-2.5 transition-colors ${
+                      metodoEnvio === m.valor
+                        ? "border-bloom-primary bg-bloom-soft"
+                        : "border-bloom-border bg-bloom-surface hover:border-bloom-primary/50"
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={metodoEnvio === m.valor}
+                      onChange={(e) => setMetodoEnvio(e.target.checked ? m.valor : "")}
+                      className="h-5 w-5 shrink-0 accent-bloom-primary"
+                    />
+                    <span>
+                      <span className="font-medium">{m.etiqueta}</span>
+                      <span className="block text-xs text-bloom-muted">{m.detalle}</span>
+                    </span>
+                  </label>
+                ))}
+              </fieldset>
+              <label className="flex flex-col gap-1">
+                Dirección de envío
+                <textarea
+                  value={direccion}
+                  onChange={(e) => setDireccion(e.target.value)}
+                  rows={3}
+                  autoComplete="street-address"
+                  placeholder="Provincia, cantón, distrito y otras señas"
+                  className="w-full resize-y rounded-xl border border-bloom-border bg-bloom-surface px-4 py-2.5 outline-none focus:border-bloom-primary"
+                />
+              </label>
+            </>
+          )}
+        </div>
+        {error && <p className="text-sm text-bloom-danger">{error}</p>}
         <button
           onClick={enviarPedido}
           className="mt-2 flex items-center justify-center gap-2 rounded-full bg-[#25D366] py-3 text-lg font-semibold text-[#0b3d24] transition-opacity hover:opacity-90"
@@ -210,7 +319,8 @@ export default function Pedido() {
           Enviar pedido por WhatsApp
         </button>
         <p className="text-center text-xs text-bloom-muted">
-          Se abrirá WhatsApp con tu pedido y te confirmaremos el precio.
+          Se abrirá WhatsApp con tu pedido; ahí confirmamos precios por mayor
+          {envio ? " y el costo del envío" : ""}.
         </p>
       </div>
     </div>

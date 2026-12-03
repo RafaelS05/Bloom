@@ -17,7 +17,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from pymongo import UpdateOne
 
-from .auth import admin_required
+from .seguridad import sesion_requerida
 from .config import get_settings
 from .db import notas_collection, referencias_collection
 from .models import Genero
@@ -30,7 +30,7 @@ from .traduccion import (
 )
 
 router = APIRouter(
-    prefix="/referencias", tags=["referencias"], dependencies=[Depends(admin_required)]
+    prefix="/referencias", tags=["referencias"], dependencies=[Depends(sesion_requerida)]
 )
 
 PERFUMAPI_URL = "https://perfumapidatabase.onrender.com"
@@ -52,6 +52,7 @@ class ImportarIn(BaseModel):
 
 class Borrador(BaseModel):
     nombre: str
+    marca: str
     descripcion: str
     genero: Genero
     notas_salida: list[str]
@@ -84,11 +85,6 @@ def _nombre_sin_marca(nombre: str, marca: str) -> str:
     if marca and nombre.lower().endswith(" " + marca.lower()):
         nombre = nombre[: -len(marca)].strip()
     return nombre
-
-
-def _nombre_completo(ref: dict[str, Any]) -> str:
-    base, marca = ref.get("nombre", ""), ref.get("marca", "")
-    return f"{base} {marca}".strip() if marca else base
 
 
 
@@ -220,7 +216,8 @@ def importar(datos: ImportarIn) -> Borrador:
             referencias_collection().update_one({"_id": url}, {"$set": {"es": es}})
 
     return _borrador(
-        nombre=_nombre_completo(ref),
+        nombre=ref.get("nombre", ""),
+        marca=ref.get("marca", ""),
         descripcion=es["descripcion"],
         genero=ref.get("genero", "unisex"),
         notas=es["notas"],
@@ -231,12 +228,13 @@ def importar(datos: ImportarIn) -> Borrador:
 
 
 def _borrador(
-    *, nombre: str, descripcion: str, genero: Genero, notas: dict[str, list[str]],
+    *, nombre: str, marca: str, descripcion: str, genero: Genero, notas: dict[str, list[str]],
     imagenes: dict[str, str], imagen: str, perfume_url: str,
 ) -> Borrador:
     salida, medias, base = (notas.get(c, []) for c in _NIVELES.values())
     return Borrador(
         nombre=nombre,
+        marca=marca,
         descripcion=descripcion,
         genero=genero,
         notas_salida=salida,
@@ -292,9 +290,9 @@ def desde_pagina(datos: PaginaIn) -> Borrador:
         descripcion = traducir_texto(datos.descripcion)
 
     marca = datos.marca.strip()
-    base = _nombre_sin_marca(datos.nombre, marca)
     return _borrador(
-        nombre=f"{base} {marca}".strip(),
+        nombre=_nombre_sin_marca(datos.nombre, marca),
+        marca=marca,
         descripcion=descripcion,
         genero=_genero(datos.genero),
         notas=notas,

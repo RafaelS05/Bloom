@@ -27,6 +27,36 @@ def referencias_collection() -> Collection:
     return _db()["referencias"]
 
 
+def usuarios_collection() -> Collection:
+    """Personas con acceso al panel (contraseña con hash bcrypt, rol y passkeys)."""
+    return _db()["usuarios"]
+
+
+def intentos_collection() -> Collection:
+    """Intentos de login fallidos (se borran solos a los 15 min por índice TTL)."""
+    return _db()["intentos_login"]
+
+
+def retos_collection() -> Collection:
+    """Retos (challenges) de WebAuthn de un solo uso (se borran solos a los 5 min)."""
+    return _db()["retos_webauthn"]
+
+
+_indices_listos = False
+
+
+def asegurar_indices() -> None:
+    """Crea los índices de seguridad una vez por proceso (idempotente)."""
+    global _indices_listos
+    if _indices_listos:
+        return
+    usuarios_collection().create_index("usuario", unique=True)
+    intentos_collection().create_index("fecha", expireAfterSeconds=15 * 60)
+    intentos_collection().create_index("clave")
+    retos_collection().create_index("creado", expireAfterSeconds=5 * 60)
+    _indices_listos = True
+
+
 def notas_collection() -> Collection:
     """Imagen conocida de cada nota (_id = nombre normalizado)."""
     return _db()["notas"]

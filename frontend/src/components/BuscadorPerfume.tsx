@@ -122,7 +122,7 @@ export default function BuscadorPerfume({ valor, onCambiar, onElegir, className 
             </p>
           )}
           {estado === "error" && (
-            <p className="px-4 py-3 text-sm text-bloom-rosa">
+            <p className="px-4 py-3 text-sm text-bloom-danger">
               No se pudo buscar. Escribe el nombre a mano.
             </p>
           )}
